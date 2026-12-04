@@ -73,3 +73,17 @@ factors:
     weight: 5
     params:
       steps: [40, 55, 70, 85] # median face brightness (0-255) needed for 1, 2, 3 and 4 points
+
+  # Energy and warmth (reviewer notes: "needs more energy and pleasantness", "happier interaction")
+  voice_energy:
+    enabled: true
+    weight: 10                # needs the recording
+    params:
+      pace_wpm: [135, 170]    # words per minute of teacher speech for 1 and 2 points (earlier build)
+      pitch_sd_st: [3.6, 4.4] # pitch variation (semitones, SD) for 1 and 2 points (earlier build)
+
+  warmth:
+    enabled: true
+    weight: 5                 # praise counts do not match the reviewers' "pleasantness" (tone); see EVALUATION step 8
+    params:
+      praise_per_10min_full: 6.0
