@@ -54,6 +54,13 @@ factors:
     params:
       min_minutes: 10
 
+  participation:
+    enabled: true
+    weight: 10                # framework: "considers everyone"; student talk time
+    params:
+      share_steps: [0.06, 0.12, 0.18, 0.25]   # children's share of words for 1-4 points
+      monologue_steps_min: [12, 8, 5, 3]      # longest stretch with no child speaking, for 1-4 points
+
   # Video factors: need the recording. Basic delivery expectations in the framework, so low weights.
   background:
     enabled: true
@@ -93,3 +100,21 @@ factors:
     weight: 5                 # delivery expectation; repeated problems only
     params:
       free_moments: 1         # one raised problem in a class is normal
+
+  # LLM-judged factors (local Ollama by default; masked text only). Not assessed without an LLM.
+  llm_opening:
+    enabled: true
+    weight: 10
+  llm_closing:
+    enabled: true
+    weight: 10
+  llm_tone:
+    enabled: true
+    weight: 10
+  llm_misconceptions:
+    enabled: true
+    weight: 15                # framework: responding to misunderstanding is critical
+
+# Review agent: an LLM second reviewer. Reported beside the score; never changes it.
+review_agent:
+  enabled: true

@@ -12,7 +12,7 @@ import json
 import re
 from pathlib import Path
 
-from cqa2 import media, pipeline, report, scoring
+from cqa2 import media, pipeline, report, report_html, scoring
 
 LABELS = ["Poor", "Average", "Good", "Excellent"]
 FOLDER_GOLD = {"excellent": 3, "good": 2, "average": 1, "weak": 0, "quality issue": 0}
@@ -86,6 +86,7 @@ def main():
                               recording=None if a.no_av else mp4, av_cache=a.av_cache, log=lambda *_: None)
         (out / f"{cid}.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
         (out / f"{cid}.md").write_text(report.render(res), encoding="utf-8")
+        (out / f"{cid}.html").write_text(report_html.page(res), encoding="utf-8")
         (rows if gold is not None else unlabelled).append((cid, gold, res))
 
     totals = [(r["overall"]["score"] or 0.0, g) for _, g, r in rows]
@@ -117,6 +118,12 @@ def main():
         sc = [next(f["score"] for f in r["factors"] if f["key"] == k) for _, _, r in rows]
         ok = [(s, g) for s, g in zip(sc, golds) if s is not None]
         print(f"  factor {k}: Spearman {spearman([s for s, _ in ok], [g for _, g in ok])} on {len(ok)} classes")
+    rv = [(LABELS.index(r["review"]["label"]), g) for _, g, r in rows
+          if (r.get("review") or {}).get("available") and r["review"].get("label") in LABELS]
+    if rv:
+        print(f"Review agent label (no fitting, so not leave-one-out): exact {sum(p == g for p, g in rv)}/{len(rv)}, "
+              f"within one {sum(abs(p - g) <= 1 for p, g in rv)}/{len(rv)}, "
+              f"Spearman {spearman([p for p, _ in rv], [g for _, g in rv])}")
     print(f"Reports written: {len(rows) + len(unlabelled)} (masked, leak scan passed) to {out}")
 
     cuts_all = fit_cuts(totals)

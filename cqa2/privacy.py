@@ -34,7 +34,7 @@ GENERIC = {
     "mobile", "tablet", "user", "zoom", "admin", "guest", "host", "mom", "mum", "dad", "papa", "mummy",
     "mother", "father", "teacher", "tutor", "coach", "sir", "maam", "mam", "academy", "class", "classes",
     "online", "the", "and", "from", "for", "kids", "kid", "student", "trainer", "faculty", "team", "official",
-    "x8", "eight", "s", "pc", "hp", "dell", "lenovo", "unknown", "speaker", "voice",
+    "x8", "eight", "s", "pc", "hp", "dell", "lenovo", "unknown", "speaker", "voice", "recap", "recaps",
 }
 WORD = re.compile(r"[A-Za-z][A-Za-z0-9'’]*")
 SELF_NAMED = re.compile(r"\b(?:my name is|my name's|myself|this is)\s+([A-Za-z][a-z]{2,})", re.I)
@@ -72,7 +72,28 @@ def person_tokens(texts: list[str]) -> set[str]:
     return out
 
 
-WORD_CASE = re.compile(r"[A-Za-z]{3,}")
+PSEUDO_WORDS = {"teacher", "student", "media", "name"}
+
+
+def line(c) -> str:
+    """One masked caption as every prompt shows it."""
+    m, s = divmod(int(c.start), 60)
+    return f"[{m:02d}:{s:02d}] {c.speaker}: {c.text}"
+
+
+def residual_names(texts: list[str], max_zipf: float = 3.0) -> set[str]:
+    """Words in (masked) text that may still be names: spaCy PERSON tokens, and capitalised words that are not
+    common English, chess words or pseudonym parts."""
+    caps = set()
+    for s in texts:
+        for w in re.findall(r"(?<![\w_'’])[A-Z][a-z]{2,}(?![\w_]|['’][a-rt-z])", s):   # not "Isn" of "Isn't"
+            low = w.lower()
+            if low not in CHESS and low not in GENERIC and low not in PSEUDO_WORDS and _zipf(low) < max_zipf:
+                caps.add(low)
+    return caps | (person_tokens(texts) - PSEUDO_WORDS)
+
+
+WORD_CASE =re.compile(r"[A-Za-z]{3,}")
 
 
 def capitalised_names(texts: list[str], max_zipf: float = 4.0) -> set[str]:
@@ -153,7 +174,7 @@ class Masker:
 
     def _word(self, m: re.Match) -> str:
         tok = m.group(0)
-        base = re.sub(r"['’]s$", "", tok)
+        base = re.sub(r"['’]s$|['’]+$", "", tok)   # "Name's" and a bare trailing apostrophe ("Name' yeah")
         suffix = tok[len(base):]
         low = base.lower()
         if any(ch.isdigit() for ch in base) or low in CHESS:
@@ -200,7 +221,17 @@ def mask(cues: list[Cue], teacher: str, kids: list[str], media: list[str] = ()) 
     for c in cues:             # first pass learns every name slot, so a later lower-case mention is masked too
         mk.text(c.text)
     mk.counts = dict.fromkeys(mk.counts, 0)
-    out =[c.with_(speaker=mk.alias.get(c.speaker, UNKNOWN), text=mk.text(c.text)) for c in cues]
+    out = [c.with_(speaker=mk.alias.get(c.speaker, UNKNOWN), text=mk.text(c.text)) for c in cues]
+    # Last pass: anything in the masked text that still looks like a name (the same test the outbound check for
+    # cloud models uses) is masked too, so reports and anything sent out pass one standard.
+    # Lines are checked exactly as prompts show them ("[MM:SS] Speaker: text"); repeat until nothing changes.
+    for _ in range(3):
+        residual = residual_names([line(c) for c in out]) - set(mk.token_alias) - mk.extra
+        if not residual:
+            break
+        mk.extra |= residual
+        mk.counts = dict.fromkeys(mk.counts, 0)
+        out = [c.with_(speaker=mk.alias.get(c.speaker, UNKNOWN), text=mk.text(c.text)) for c in cues]
     leaks = mk.leak_scan(out)
     return Masked(out, "Teacher_01", [mk.alias[k] for k in kids], leaks,
                   {**mk.counts, "speakers": len(mk.alias), "other_name_slots": len(set(mk.slots.values()))})

@@ -19,10 +19,22 @@ The classes are of children. The recordings and transcripts are confidential.
 
   If it finds any, the run stops and no report is shown.
 - **Other personal data.** Emails, phone numbers and URLs are masked too.
-- **External services.**
-  - Nothing is sent to any external service.
-  - If a cloud model is ever enabled for speed, it receives masked text only, after the leak scan passes. It is off
-    by default.
+- **A last masking pass.** After the rules below, the masked lines are checked once more exactly as a prompt shows
+  them (`[MM:SS] Speaker: text`): any capitalised word that is not common English, a chess word or a pseudonym part,
+  and any spaCy PERSON token, is masked too. Up to three passes, until nothing is left.
+- **LLM factors and the review agent.**
+  - By default they use a local model (Ollama in Docker, on a private Docker network with no published port).
+    Nothing leaves the machine.
+  - Groq (a cloud model) is used only when chosen (`OCQA_LLM=groq`) or as a fallback (`OCQA_LLM_FALLBACK=groq`).
+    It receives masked text only: before each call, the class-derived part of the request (transcript lines, factor
+    summaries, evidence quotes) must pass an **outbound check**, the same test as the last masking pass, line by
+    line. A request that fails is not sent; the factor says "not assessed". The fixed prompt wording is ours and is
+    not class data.
+  - Reviewer notes and gold labels are never put in a prompt.
+  - LLM answers can be cached on disk (`OCQA_LLM_CACHE`) so evaluations repeat exactly; the cache holds masked text
+    only and lives under `runs/`, outside git.
+- **External services otherwise.** Nothing else is sent anywhere. The API key lives in `.env` (git-ignored) or the
+  host's environment, never in the image or the repository.
 - **The repository.** It contains code and synthetic test data only. `.gitignore` excludes video, audio, `.vtt`,
   `data/` and `runs/`.
 
@@ -41,3 +53,5 @@ The classes are of children. The recordings and transcripts are confidential.
 - spaCy sometimes tags chess words or Malayalam words as names. They are masked too, which costs readability, not
   privacy.
 - Two-letter names are not matched against the roster.
+- The outbound check flags words, not meaning: a name that is also a common English word passes it, as it passes
+  the masker. Words our own code writes into evidence (e.g. "Recaps") are allow-listed when they trip it.

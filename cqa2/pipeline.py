@@ -5,6 +5,7 @@ Recording only:  ffmpeg audio -> local speech-to-text -> voice groups as speaker
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import tempfile
@@ -80,7 +81,7 @@ def run_factors(ctx: ClassContext, cfg: dict) -> list:
 
 def _result(ctx: ClassContext, info: dict, cfg: dict, t0: float, source: dict) -> dict:
     results = run_factors(ctx, cfg)
-    return {
+    out = {
         "overall": scoring.combine(results, cfg),
         "factors": [r.to_dict() for r in results],
         "class": {"minutes": round(ctx.duration_s / 60, 1), "children": len(ctx.children),
@@ -89,6 +90,12 @@ def _result(ctx: ClassContext, info: dict, cfg: dict, t0: float, source: dict) -
         "privacy": info,
         "seconds": round(time.perf_counter() - t0, 2),
     }
+    if cfg.get("review_agent", {}).get("enabled", False):
+        from . import review
+
+        out["review"] = review.review(out)
+        out["seconds"] = round(time.perf_counter() - t0, 2)
+    return out
 
 
 def _with_av(ctx: ClassContext, recording, av_cache, log) -> None:
@@ -97,7 +104,7 @@ def _with_av(ctx: ClassContext, recording, av_cache, log) -> None:
     if recording is None:
         return
     try:
-        ctx.av = av.analyse(recording, cache_dir=av_cache, log=log)
+        ctx.av = av.analyse(recording, cache_dir=av_cache or os.environ.get("OCQA_AV_CACHE") or None, log=log)
     except (ImportError, OSError, ValueError) as e:
         log(f"Video/voice measures skipped: {e}")
 

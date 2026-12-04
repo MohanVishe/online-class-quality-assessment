@@ -32,6 +32,14 @@ def render(res: dict) -> str:
                    f"sound. Children with "
                    f"similar voices may be merged, so per-child counts are approximate._")
 
+    rv = res.get("review") or {}
+    if rv.get("available"):
+        out.append(f"\n### Second reviewer (LLM, {rv['model']}): {rv['label']} · confidence {rv['confidence']}")
+        out.append("_Reported beside the score; it does not change it._ " + rv.get("rationale", ""))
+        out += [f"- **Strength:** {x}" for x in rv.get("strengths", [])]
+        out += [f"- **To improve:** {x}" for x in rv.get("improvements", [])]
+        out += [f"- **Doubted factor:** {k}: {v}" for k, v in rv.get("doubted_factors", {}).items()]
+
     for f in res["factors"]:
         out.append(f"\n### {f['title']}")
         if f["status"] != "assessed":
