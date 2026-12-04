@@ -110,7 +110,7 @@ def test_individual_attention_insufficient_when_too_few_children():
     rows = [(i * 60, TEACHER, "Look at this position.") for i in range(30)] + [(65, KIDS[0], "ok")]
     res = pipeline.assess(vtt(sorted(rows)))
     assert res["factors"][0]["status"] == "insufficient_evidence"
-    assert res["overall"]["score"] is None
+    assert res["overall"]["assessed"] == len(res["factors"]) - 1   # left out, not scored as zero
 
 
 def test_scoring_renormalises_over_assessed_factors():
@@ -121,6 +121,41 @@ def test_scoring_renormalises_over_assessed_factors():
     b = FactorResult("b", "B", "insufficient_evidence", None, "low", "")
     out = scoring.combine([a, b], cfg)
     assert out["score"] == 100 and out["label"] == "Excellent" and out["provisional"]
+
+
+def _intro(rows):
+    ctx, _ = pipeline.build_context(vtt(sorted(rows)))
+    return REGISTRY["introduction"]().run(ctx)
+
+
+def test_introduction_warm_opening_scores_high():
+    rows = [(30, TEACHER, "Hello everyone, good evening!"), (35, KIDS[0], "Good evening ma'am."),
+            (40, TEACHER, "Aarav, how are you? How was your day?"), (45, KIDS[0], "Fine."),
+            (50, TEACHER, "Diya, tell me your name and which class you are in."), (55, KIDS[1], "Grade 4."),
+            (60, TEACHER, "Kabir, welcome. Today we will learn the knight fork."), (66, KIDS[2], "Yes.")]
+    rows += [(300 + i * 60, TEACHER, "Look at this position.") for i in range(10)]
+    r = _intro(rows)
+    assert r.status == "assessed" and r.score >= 3.5 and not r.metrics["straight_to_revision"]
+
+
+def test_introduction_straight_into_revision_is_flagged():
+    rows = [(20, TEACHER, "In the last class we did the pin, recap it now."),
+            (30, KIDS[0], "Okay."), (90, TEACHER, "Next position, white to play."), (95, KIDS[1], "e4")]
+    rows += [(300 + i * 60, TEACHER, "Look at this position.") for i in range(10)]
+    r = _intro(rows)
+    assert r.metrics["straight_to_revision"] and r.score < 1.5
+    assert any(e.kind == "concern" and "revision" in e.text for e in r.evidence)
+
+
+def test_introduction_not_assessed_when_start_missing():
+    rows = [(700 + i * 30, TEACHER, "Hello everyone.") for i in range(5)] + [(710, KIDS[0], "Hi")]
+    assert _intro(rows).status == "insufficient_evidence"
+
+
+def test_ner_masks_names_outside_the_roster():
+    cues = ingest.parse_vtt(vtt([(0, TEACHER, "Okay, Eddie, today we play. Paul Morphy was a great player.")]))
+    text = privacy.mask(cues, TEACHER, []).cues[0].text
+    assert "Eddie" not in text and "Morphy" not in text
 
 
 def test_every_configured_factor_is_registered():

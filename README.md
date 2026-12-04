@@ -22,6 +22,7 @@ Zoom .vtt ─► parse captions ─► who is who ─► mask names ─► leak 
   - Every speaker gets a pseudonym, and every mention of their name becomes the same pseudonym. So "the teacher
     called on Student_03" stays visible as evidence.
   - Spelling variants are matched fuzzily.
+  - spaCy's small English model (local, CPU) finds person names that are not Zoom names, such as nicknames.
   - Other names become `Name_01`, `Name_02`, ... When the same child keeps answering to `Name_04`, that name is linked
     to that child. Children are often called by a nickname, not their Zoom name.
   - Chess words and notation (Knight, Queen, Nf3, e4) are never masked.
@@ -36,6 +37,7 @@ Zoom .vtt ─► parse captions ─► who is who ─► mask names ─► leak 
 | Factor | What it measures | Input |
 |---|---|---|
 | Individual attention | Children called by name who answered; named exchanges per 10 min; how evenly turns are spread (Gini); children never called on | transcript |
+| Introduction and rapport | In the opening minutes: greeting, asking how the children are, introductions, children named and answering, topic stated; flags going straight into revision | transcript |
 
 With fewer than 3 factors, the label is shown as provisional.
 

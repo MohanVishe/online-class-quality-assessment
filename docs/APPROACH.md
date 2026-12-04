@@ -25,7 +25,7 @@ against the labelled classes before the next.
 | # | Factor | Input | Tool |
 |---|---|---|---|
 | 1 | Individual attention ✔ | transcript | rules on speaker turns and masked name mentions |
-| 2 | Introduction and rapport; starting straight into revision | transcript | rules on the first ~5 min |
+| 2 | Introduction and rapport; starting straight into revision ✔ | transcript | rules on the first 6 min (topic: 10) |
 | 3 | Homework | transcript | rules near the end |
 | 4 | Conclusion and recap | transcript | rules on the last ~5 min; "not assessed" if the transcript misses the end |
 | 5 | New-student introduction | transcript | rules |

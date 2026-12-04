@@ -28,6 +28,8 @@ The classes are of children. The recordings and transcripts are confidential.
 
 ## Known limits
 
-- A name that is not a speaker's Zoom name, is never self-introduced, and is a common English word ("Joy",
-  "Hope") is not masked.
+- Names outside the roster are found by spaCy's small English model (PERSON entities) and by a rare-word rule. A
+  name both of them miss, such as one spoken in lower case or not recognised by the model, is not masked.
+- spaCy sometimes tags chess words or Malayalam words as names. They are masked too, which costs readability, not
+  privacy.
 - Two-letter names are not matched against the roster.

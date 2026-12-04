@@ -45,6 +45,33 @@ RARE = 2.6       # zipf frequency below this: not an everyday English word
 FUZZY = 85       # rapidfuzz ratio for a spelling variant of a roster name
 
 
+@lru_cache(maxsize=1)
+def _ner():
+    """spaCy's small English model (CPU, local). Optional: masking still works without it, with less recall."""
+    try:
+        import spacy
+        return spacy.load("en_core_web_sm", disable=["parser", "lemmatizer", "tagger", "attribute_ruler"])
+    except (ImportError, OSError):
+        return None
+
+
+def person_tokens(texts: list[str]) -> set[str]:
+    """Lower-cased word tokens inside PERSON entities, excluding chess and generic words."""
+    nlp = _ner()
+    if nlp is None:
+        return set()
+    out = set()
+    for doc in nlp.pipe(texts, batch_size=256):
+        for ent in doc.ents:
+            if ent.label_ != "PERSON":
+                continue
+            for tok in re.findall(r"[A-Za-z]{3,}", ent.text):
+                low = tok.lower()
+                if tok[0].isupper() and low not in CHESS and low not in GENERIC and _zipf(low) < 5.0:
+                    out.add(low)
+    return out
+
+
 @lru_cache(maxsize=50_000)
 def _zipf(w: str) -> float:
     return zipf_frequency(w, "en")
@@ -144,7 +171,8 @@ class Masker:
 def mask(cues: list[Cue], teacher: str, kids: list[str], media: list[str] = ()) -> Masked:
     mk = Masker(teacher, kids, media)
     mk.learn_self_named([c.text for c in cues])
-    for c in cues:              # first pass learns every name slot, so a later lower-case mention is masked too
+    mk.extra |= person_tokens([c.text for c in cues]) - set(mk.token_alias)
+    for c in cues:             # first pass learns every name slot, so a later lower-case mention is masked too
         mk.text(c.text)
     mk.counts = dict.fromkeys(mk.counts, 0)
     out =[c.with_(speaker=mk.alias.get(c.speaker, UNKNOWN), text=mk.text(c.text)) for c in cues]

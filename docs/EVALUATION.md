@@ -7,7 +7,72 @@ are not in this repo.
 Leave-one-out refits only the label cut-points on the other nine classes. The factor's thresholds were set while
 looking at all ten, so the exact-label figure is optimistic. Spearman does not depend on cut-points.
 
-## Step 1: individual attention only (2026-12-04)
+## Step 2: + introduction and rapport (2026-12-04)
+
+| Class | Gold | Individual attention | Introduction | Score /100 | LOO label |
+|---|---|---|---|---|---|
+| average_B435 | Average | 3.17 | 2.25 | 69.4 | Poor |
+| average_B516 | Average | 2.64 | 3.25 | 72.5 | Average |
+| good_B435 | Good | 1.70 | 3.00 | 56.4 | Poor |
+| good_B552 | Good | 2.40 | 2.00 | 55.7 | Poor |
+| excellent_B491 | Excellent | 3.30 | 3.00 | 79.3 | Good |
+| excellent_B472 | Excellent | 3.65 | 3.00 | 84.3 | Excellent |
+| weak_B482 | Poor | 2.09 | 1.00 | 40.6 | Poor |
+| weak_B558 | Poor | 3.81 | 2.25 | 78.5 | Good |
+| quality-issue_B392 | Poor | 3.83 | 1.50 | 70.8 | Average |
+| quality-issue_B441 | Poor | 3.67 | 1.50 | 68.5 | Average |
+
+| Measure | Value |
+|---|---|
+| Spearman, introduction factor alone | **0.69** |
+| Spearman, individual attention alone | −0.34 |
+| Spearman, combined score | 0.37 |
+| Exact / within one, leave-one-out | 3/10 / 7/10 (baselines 4/10 / 8/10) |
+
+**What the introduction factor gets right.** The three classes whose notes say the teacher went straight in
+without rapport score lowest:
+- weak_B482: 1.0;
+- quality-issue_B441: 1.5;
+- quality-issue_B392: 1.5.
+
+**What it misses.** weak_B558 scores 2.25. Its opening has a greeting, "How are you?" and children answering. The
+reviewer still asked for "a better intro"; that is about quality, which rules cannot judge. The planned LLM factor
+(step 13) is where that belongs.
+
+**Changes made after reading the masked evidence.** These are general fixes, not tuned thresholds:
+- A past-tense "today we learned" no longer counts as stating the topic, and neither does "today I covered".
+- Only children known to be in the class count as "named". An unlinked `Name_NN` slot may be a player or a parent.
+- The topic may be stated within 10 minutes, after a short revision.
+
+**Privacy fix found in this step.** A child's nickname that is a common English word was left unmasked: it is
+neither a Zoom name nor rare. spaCy's small English model (local, CPU) now adds the PERSON names it finds to the
+mask. The nickname no longer appears in any report.
+
+**Individual attention, corrected.** Two things changed in this step:
+- spaCy created `Name_NN` slots for words that are not names, such as a chess term.
+- Factor 1 counted those slots as children being called on.
+
+It now counts only children of the class (`Student_NN`). Linked slots have already been rewritten to `Student_NN`.
+
+**The step 1 statement does not hold.** In step 1, factor 1 seemed to put the six Average, Good and Excellent
+classes in order. That depended on masking details. With the current masking:
+- average_B435 has all 3 of its children called by name (3.17);
+- good_B435 has 2 of 6 (1.70).
+
+The measurement is right: the evidence quotes are real exchanges. But this behaviour does not separate the labels
+on this data. The reviewer notes mention it for classes at every level.
+
+**The combined label is still unreliable.** Individual attention rates the Poor classes high, as their reviewer notes
+predict (see step 1). The next factors target what made those classes Poor:
+- conclusion;
+- homework;
+- time for new joiners;
+- camera and background.
+
+## Step 1: individual attention only (2026-12-04, superseded)
+
+_Superseded by step 2: masking changed, and these factor 1 numbers and the "orders the middle six" reading no
+longer hold. Kept as a record._
 
 | Class | Gold | Individual attention (0–4) | Score /100 | LOO label |
 |---|---|---|---|---|

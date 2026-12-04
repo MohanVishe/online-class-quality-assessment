@@ -19,3 +19,12 @@ factors:
       min_children: 2
       min_minutes: 10
       max_examples: 6
+
+  introduction:
+    enabled: true
+    weight: 15
+    params:
+      window_min: 6           # the opening: this many minutes from the teacher's first words
+      topic_window_min: 10    # the topic may be stated a little later, after a short revision
+      max_start_min: 8        # teacher silent until later than this: the start was probably not recorded
+      target_child_turns: 4   # children's turns in the opening that earn the full "children respond" part

@@ -10,7 +10,9 @@ from collections import Counter
 
 from .base import ClassContext, Evidence, Factor, FactorResult, clip, mmss, register
 
-MENTION = re.compile(r"\b(?:Student|Name)_\d{2}\b")
+# Children of this class only. A Name_NN slot linked to a child has already been rewritten to Student_NN; an
+# unlinked slot may be a chess term, a player or a parent, so it does not count as calling a child by name.
+MENTION = re.compile(r"\bStudent_\d{2}\b")
 QUESTION = re.compile(r"\?|\b(what|which|why|how|where|can you|could you|tell me|your turn|try)\b", re.I)
 
 
@@ -95,7 +97,7 @@ class IndividualAttention(Factor):
         if exchanges:
             step = max(1, len(exchanges) // p["max_examples"])
             for t, r, who in exchanges[::step][: p["max_examples"]]:
-                anchor = who or "Name_"
+                anchor = who or "Student_"
                 ev.append(Evidence(t.start, "strength",
                                    f'Teacher: "{clip(t.text, 150, anchor)}" → {r.speaker} answers at '
                                    f'{mmss(r.start)}: "{clip(r.text, 90)}"'))
