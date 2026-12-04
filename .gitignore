@@ -1,0 +1,19 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+.gradio/
+
+# Class recordings, transcripts and anything derived from them are confidential: never commit them.
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.wav
+*.mp3
+*.m4a
+*.vtt
+data/
+runs/

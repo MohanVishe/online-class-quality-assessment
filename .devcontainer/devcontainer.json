@@ -1,0 +1,21 @@
+{
+  "name": "online-class-quality-assessment",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "vscode",
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+  "mounts": [
+    "source=${localEnv:HOME}/.claude,target=/home/vscode/.claude,type=bind",
+    "source=${localWorkspaceFolderBasename}-venv,target=/workspace/.venv,type=volume",
+    "source=uv-cache,target=/home/vscode/.cache/uv,type=volume",
+    "source=${localWorkspaceFolder}/../detaills-and-data/class recordings,target=/data/recordings,type=bind,readonly",
+    "source=${localWorkspaceFolder}/../runs,target=/data/runs,type=bind"
+  ],
+  "forwardPorts": [7860],
+  "postCreateCommand": "sudo chown -R vscode /workspace/.venv /home/vscode/.cache/uv && uv sync",
+  "customizations": { "vscode": { "extensions": ["ms-python.python", "charliermarshall.ruff"] } }
+}

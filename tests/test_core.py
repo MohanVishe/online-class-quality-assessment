@@ -1,0 +1,128 @@
+"""Tests on synthetic transcripts only. No real class data is used."""
+import pytest
+
+from cqa2 import ingest, pipeline, privacy, roles, scoring
+from cqa2.factors import REGISTRY
+from cqa2.factors.base import FactorResult
+from cqa2.factors.individual_attention import gini
+
+
+def vtt(lines: list[tuple[float, str, str]]) -> str:
+    out = ["WEBVTT", ""]
+    for i, (t, who, text) in enumerate(lines, 1):
+        a, b = t, t + 3
+        f = lambda s: f"00:{int(s) // 60:02d}:{int(s) % 60:02d}.000"  # noqa: E731
+        out += [str(i), f"{f(a)} --> {f(b)}", f"{who}: {text}", ""]
+    return "\n".join(out)
+
+
+TEACHER = "Meera Krishnan"
+KIDS = ["Aarav Sharma", "Diya Pillai iPad", "Kabir Menon"]
+
+
+def class_vtt(minutes: int = 30) -> str:
+    rows = [(0, TEACHER, "Good evening everyone, today we will learn the knight fork. Very good.")]
+    t = 10
+    while t < minutes * 60 - 60:
+        for k in KIDS:
+            first = k.split()[0]
+            rows.append((t, TEACHER, f"{first}, can you tell me the best move? Your turn."))
+            rows.append((t + 5, k, "Knight to f3 check."))
+            t += 30
+    rows.append((minutes * 60 - 30, TEACHER, "Homework: solve puzzle five. Bye everyone, see you next class."))
+    return vtt(rows)
+
+
+def test_parse_name_colon_and_vtag():
+    cues = ingest.parse_vtt("WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.500\nAnna: hello\n\n"
+                            "00:00:03.000 --> 00:00:04.000\n<v Bob>hi there</v>\n")
+    assert [(c.speaker, c.text) for c in cues] == [("Anna", "hello"), ("Bob", "hi there")]
+    assert cues[0].end == 2.5
+
+
+def test_parse_rejects_non_vtt():
+    with pytest.raises(ValueError):
+        ingest.parse_vtt("hello")
+
+
+def test_turns_merge_same_speaker():
+    cues = ingest.parse_vtt(vtt([(0, "A", "one"), (3, "A", "two"), (6, "B", "three")]))
+    t = ingest.turns(cues)
+    assert [x.text for x in t] == ["one two", "three"]
+
+
+def test_roles_teacher_and_media_account():
+    long = " ".join(["narration"] * 30)
+    rows = [(i * 10, TEACHER, "Who can tell me? Very good everyone?") for i in range(20)]
+    rows += [(i * 10 + 5, "Video Account", long) for i in range(20)]
+    rows += [(i * 10 + 7, KIDS[0], "e4") for i in range(5)]
+    r = roles.assign(ingest.parse_vtt(vtt(sorted(rows))))
+    assert r.teacher == TEACHER and r.media == ["Video Account"] and r.children == [KIDS[0]]
+
+
+def test_masking_pseudonyms_variants_and_chess_words():
+    cues = ingest.parse_vtt(vtt([
+        (0, TEACHER, "Aarav, move the Knight. Arav, the Queen is pinned. Diya, Nf3 or e4? Kabir's turn."),
+        (5, KIDS[0], "My name is Zorvanth. Bishop takes."),
+        (9, TEACHER, "zorvanth, good. Mail me at a.b@example.com or 9876543210."),
+    ]))
+    m = privacy.mask(cues, TEACHER, KIDS)
+    text = " ".join(c.text for c in m.cues)
+    assert m.leaks == []
+    for name in ("Aarav", "Arav", "Diya", "Kabir", "Zorvanth", "zorvanth", "Meera", "example.com", "9876543210"):
+        assert name not in text
+    for kept in ("Knight", "Queen", "Nf3", "e4", "Bishop"):
+        assert kept in text
+    assert text.count("Student_01") == 2 and "Student_03's" in text
+    assert m.cues[0].speaker == "Teacher_01" and m.cues[1].speaker == "Student_01"
+
+
+def test_leak_scan_catches_unmasked_name():
+    mk = privacy.Masker(TEACHER, KIDS)
+    leaked = [ingest.Cue(0, 1, "Teacher_01", "hello Kabir")]
+    assert mk.leak_scan(leaked)
+
+
+def test_name_slots_link_to_the_child_who_answers():
+    rows = []
+    for i in range(4):
+        rows += [(i * 40, TEACHER, "Zorvanth, your move?"), (i * 40 + 5, KIDS[1], "e5")]
+    ctx, info = pipeline.build_context(vtt(rows) + "\n")
+    assert info["masking"]["name_slots_linked_to_children"] == 1
+    assert "Student_01, your move?" in ctx.cues[0].text
+
+
+def test_gini():
+    assert gini([5, 5, 5]) == 0
+    assert gini([0, 0, 9]) > 0.6
+
+
+def test_individual_attention_full_class_scores_high():
+    res = pipeline.assess(class_vtt(30))
+    f = res["factors"][0]
+    assert f["status"] == "assessed" and f["score"] > 3.5
+    assert f["metrics"]["children_named_and_answered"] == 3
+    assert any(e["kind"] == "strength" for e in f["evidence"])
+    assert "Aarav" not in str(res)
+
+
+def test_individual_attention_insufficient_when_too_few_children():
+    rows = [(i * 60, TEACHER, "Look at this position.") for i in range(30)] + [(65, KIDS[0], "ok")]
+    res = pipeline.assess(vtt(sorted(rows)))
+    assert res["factors"][0]["status"] == "insufficient_evidence"
+    assert res["overall"]["score"] is None
+
+
+def test_scoring_renormalises_over_assessed_factors():
+    cfg = {"labels": ["Poor", "Average", "Good", "Excellent"], "cut_points": [40, 60, 75],
+           "min_factors_for_final_label": 2,
+           "factors": {"a": {"weight": 10}, "b": {"weight": 30}}}
+    a = FactorResult("a", "A", "assessed", 4.0, "high", "")
+    b = FactorResult("b", "B", "insufficient_evidence", None, "low", "")
+    out = scoring.combine([a, b], cfg)
+    assert out["score"] == 100 and out["label"] == "Excellent" and out["provisional"]
+
+
+def test_every_configured_factor_is_registered():
+    for key in scoring.load_config()["factors"]:
+        assert key in REGISTRY

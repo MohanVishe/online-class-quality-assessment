@@ -1,0 +1,21 @@
+# Evaluation factors. Turn one off, change its weight or its parameters here; no code change needed.
+# Scores are 0-4 per factor. The class score is the weighted average of the factors that could be assessed,
+# scaled to 0-100. A factor without enough evidence is left out and the other weights are renormalised.
+
+labels: [Poor, Average, Good, Excellent]
+# A class at or above a cut-point gets the next label. Refit with: uv run python scripts/run_eval.py --write-cuts
+cut_points: [40.0, 60.0, 75.0]
+# With fewer assessed factors than this, the label is shown as provisional.
+min_factors_for_final_label: 3
+
+factors:
+  individual_attention:
+    enabled: true
+    weight: 20
+    params:
+      reply_window_s: 20              # a child answering within this many seconds counts as a reply
+      target_exchanges_per_10min: 3.0 # named exchanges per 10 minutes that earn the full rate component
+      active_child_turns: 3           # turns a child needs to count as active
+      min_children: 2
+      min_minutes: 10
+      max_examples: 6
