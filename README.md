@@ -4,7 +4,14 @@ Rates a recorded online class for children **Poor, Average, Good or Excellent**.
 timestamped, name-masked quotes from the class. It runs on your own machine: the transcript is parsed and masked
 locally, and nothing is sent anywhere.
 
-It was built for live online chess classes recorded on Zoom. The input is Zoom's automatic transcript (`.vtt`).
+It was built for live online chess classes recorded on Zoom. Input:
+- the recording (`.mp4`) alone, or
+- Zoom's automatic transcript (`.vtt`), with or without the recording.
+
+With a transcript, Zoom's speaker names tell who is who. With only a recording:
+- speech is transcribed locally with faster-whisper (`large-v3-turbo` on an NVIDIA GPU, `small` on CPU);
+- voices are told apart by their sound, with CAM++ speaker embeddings via sherpa-onnx;
+- the result then goes through exactly the same steps as a Zoom transcript.
 
 ## How it works
 
@@ -47,16 +54,23 @@ Needs Docker. Everything runs in the dev container (`.devcontainer/`).
 
 ```bash
 docker build -f .devcontainer/Dockerfile -t ocqa-dev .devcontainer
-docker run --rm -it -p 7860:7860 -v "$PWD":/workspace -w /workspace \
+docker run --rm -it --gpus all -p 7860:7860 -v "$PWD":/workspace -w /workspace \
   -v "/path/to/class recordings":/data/recordings:ro -v "$PWD/../runs":/data/runs ocqa-dev bash
 uv sync
 uv run python app.py                                   # web app on http://localhost:7860
-uv run python scripts/assess.py class.vtt --recording class.mp4   # one class on the command line
+uv run python scripts/assess.py --vtt class.vtt --recording class.mp4   # one class, with its transcript
+uv run python scripts/assess.py --recording class.mp4                  # one class, recording only
+uv run python scripts/eval_recording.py                # recording-only path vs Zoom transcripts
 uv run python scripts/run_eval.py                      # all labelled classes: scores, leave-one-out
 uv run pytest -q                                       # tests (synthetic transcripts only)
 ```
 
 Or open the folder in VS Code and choose **Reopen in Container**.
+
+`--gpus all` is needed only for fast speech-to-text on recordings without a transcript. Without a GPU, the app
+uses a smaller model on the CPU. The models are downloaded once, on first use:
+- Whisper, about 1.6 GB;
+- CAM++, about 30 MB.
 
 ## Add a factor
 

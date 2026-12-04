@@ -1,19 +1,26 @@
-"""Transcript in, assessment out: parse -> roles -> mask -> factors -> score."""
+"""Transcript or recording in, assessment out.
+
+Zoom transcript: parse -> roles -> mask -> factors -> score.
+Recording only:  ffmpeg audio -> local speech-to-text -> voice groups as speakers -> the same steps.
+"""
 from __future__ import annotations
 
 import re
+import shutil
+import tempfile
 import time
+from pathlib import Path
 
-from . import ingest, privacy, roles, scoring
+from . import ingest, media, privacy, roles, scoring
 from .factors import REGISTRY, ClassContext
+from .ingest import Cue
 
 
 class PrivacyError(RuntimeError):
     """Masking left a roster name in the output; nothing is reported."""
 
 
-def build_context(vtt_text: str, media_seconds: float | None = None) -> tuple[ClassContext, dict]:
-    cues = ingest.parse_vtt(vtt_text)
+def context_from_cues(cues: list[Cue], media_seconds: float | None = None) -> tuple[ClassContext, dict]:
     r = roles.assign(cues)
     m = privacy.mask(cues, r.teacher, r.children, r.media)
     if m.leaks:
@@ -32,10 +39,35 @@ def build_context(vtt_text: str, media_seconds: float | None = None) -> tuple[Cl
     return ctx, info
 
 
-def assess(vtt_text: str, media_seconds: float | None = None, cfg: dict | None = None) -> dict:
-    t0 = time.perf_counter()
-    cfg = cfg or scoring.load_config()
-    ctx, privacy_info = build_context(vtt_text, media_seconds)
+def build_context(vtt_text: str, media_seconds: float | None = None) -> tuple[ClassContext, dict]:
+    return context_from_cues(ingest.parse_vtt(vtt_text), media_seconds)
+
+
+def cues_from_recording(path: str | Path, log=print) -> tuple[list[Cue], dict]:
+    """Local speech-to-text plus voice grouping. Nothing leaves the machine; temporary audio is deleted."""
+    from . import asr, speakers
+
+    work = Path(tempfile.mkdtemp(prefix="ocqa-"))
+    try:
+        log("Extracting audio")
+        wav = media.extract_audio(path, work / "audio.wav")
+        tr = asr.transcribe(str(wav), log=log)
+        if not tr.segments:
+            raise ValueError("No speech found in the recording.")
+        log(f"Separating voices in {len(tr.segments)} segments")
+        t0 = time.perf_counter()
+        who = speakers.label(str(wav), tr.segments)
+        cues = [Cue(s["start"], s["end"], w, s["text"]) for s, w in zip(tr.segments, who)]
+        info = {"source": "recording (local speech-to-text)", "asr_model": tr.model, "asr_device": tr.device,
+                "language": tr.language, "asr_seconds": tr.seconds,
+                "voices": len(set(who) - {"Unknown speaker"}),
+                "voice_seconds": round(time.perf_counter() - t0, 1)}
+        return cues, info
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def run_factors(ctx: ClassContext, cfg: dict) -> list:
     results = []
     for key, fc in cfg["factors"].items():
         if not fc.get("enabled", True):
@@ -43,12 +75,32 @@ def assess(vtt_text: str, media_seconds: float | None = None, cfg: dict | None =
         if key not in REGISTRY:
             raise KeyError(f"factors.yaml names an unknown factor: {key}")
         results.append(REGISTRY[key](fc.get("params")).run(ctx))
-    overall = scoring.combine(results, cfg)
+    return results
+
+
+def _result(ctx: ClassContext, info: dict, cfg: dict, t0: float, source: dict) -> dict:
+    results = run_factors(ctx, cfg)
     return {
-        "overall": overall,
+        "overall": scoring.combine(results, cfg),
         "factors": [r.to_dict() for r in results],
         "class": {"minutes": round(ctx.duration_s / 60, 1), "children": len(ctx.children),
                   "captions": len(ctx.cues), "coverage": ctx.coverage},
-        "privacy": privacy_info,
+        "source": source,
+        "privacy": info,
         "seconds": round(time.perf_counter() - t0, 2),
     }
+
+
+def assess(vtt_text: str, media_seconds: float | None = None, cfg: dict | None = None) -> dict:
+    t0 = time.perf_counter()
+    cfg = cfg or scoring.load_config()
+    ctx, info = build_context(vtt_text, media_seconds)
+    return _result(ctx, info, cfg, t0, {"source": "Zoom transcript"})
+
+
+def assess_recording(path: str | Path, cfg: dict | None = None, log=print) -> dict:
+    t0 = time.perf_counter()
+    cfg = cfg or scoring.load_config()
+    cues, src = cues_from_recording(path, log)
+    ctx, info = context_from_cues(cues, media.duration_s(path))
+    return _result(ctx, info, cfg, t0, src)

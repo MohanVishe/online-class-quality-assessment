@@ -158,6 +158,32 @@ def test_ner_masks_names_outside_the_roster():
     assert "Eddie" not in text and "Morphy" not in text
 
 
+def test_voice_groups_separate_two_synthetic_voices():
+    import numpy as np
+
+    from cqa2 import speakers
+
+    rng = np.random.default_rng(0)
+    a, b = rng.normal(size=192), rng.normal(size=192)
+    E = np.stack([v + 0.3 * rng.normal(size=192) for v in [a] * 30 + [b] * 10])
+    E /= np.linalg.norm(E, axis=1, keepdims=True)
+    cents = speakers._groups(E, threshold=0.5, max_voices=8, min_size=3)
+    assert len(cents) == 2
+    assert (E[:30] @ cents[0]).mean() > 0.8 and (E[30:] @ cents[1]).mean() > 0.8
+
+
+def test_recording_cues_go_through_the_same_steps():
+    rows = []
+    for i in range(30):
+        rows.append(ingest.Cue(i * 40, i * 40 + 8, "Voice 01",
+                               "Zorvanth, can you tell me the best move? Very good."))
+        rows.append(ingest.Cue(i * 40 + 10, i * 40 + 12, "Voice 02", "Knight to f3."))
+    ctx, info = pipeline.context_from_cues(rows, 1250)
+    assert ctx.teacher == "Teacher_01" and ctx.children == ["Student_01"]
+    assert info["masking"]["name_slots_linked_to_children"] == 1
+    assert "Zorvanth" not in " ".join(c.text for c in ctx.cues)
+
+
 def test_every_configured_factor_is_registered():
     for key in scoring.load_config()["factors"]:
         assert key in REGISTRY

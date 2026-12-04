@@ -7,6 +7,52 @@ are not in this repo.
 Leave-one-out refits only the label cut-points on the other nine classes. The factor's thresholds were set while
 looking at all ten, so the exact-label figure is optimistic. Spearman does not depend on cut-points.
 
+## Recordings without a transcript (2026-12-04)
+
+`scripts/eval_recording.py` runs each recording through the recording-only path and compares it with the same
+class's Zoom transcript. Speech-to-text: faster-whisper `large-v3-turbo`, fp16, on an RTX 3070 (8 GB). Voices:
+CAM++ embeddings on the CPU.
+
+| Class | Min | Speech-to-text (s) | Voices | Teacher agreement | Intro: Zoom → recording | Individual attention: Zoom → recording |
+|---|---|---|---|---|---|---|
+| average_B435 | 38 | 36 | 4 | 0.88 | 2.25 → 3.0 | 3.17 → 1.77 |
+| average_B516 | 44 | 37 | 7 | 0.82 | 3.25 → 3.0 | 2.64 → 1.67 |
+| good_B435 | 44 | 35 | 5 | 0.86 | 3.0 → 2.0 | 1.70 → 0.97 |
+| good_B552 | 46 | 51 | 4 | 0.81 | 2.0 → 2.25 | 2.40 → 2.52 |
+| excellent_B491 | 54 | 60 | 6 | 0.83 | 3.0 → 2.25 | 3.30 → 3.02 |
+| excellent_B472 | 56 | 73 | 7 | 0.83 | 3.0 → 1.75 | 3.65 → 1.47 |
+| weak_B482 | 59 | 28 | 4 | 0.77 | 1.0 → 0.75 | 2.09 → 1.84 |
+| weak_B558 | 46 | 52 | 8 | 0.52* | 2.25 → 2.0 | 3.81 → 1.69 |
+| quality-issue_B392 | 60 | 62 | 6 | 0.89 | 1.5 → 2.5 | 3.83 → 2.31 |
+| quality-issue_B441 | 89 | 69 | 8 | 0.87 | 1.5 → 1.25 | 3.67 → 1.61 |
+| demo_english | 44 | 53 | 5 | 0.85 | — | — |
+| demo_malayalam | 52 | 153 | 8 | 0.79 | — | — |
+
+Teacher agreement is the share of segments where "teacher or not" matches Zoom's speaker name at the same moment.
+
+**Speed and memory.** Speech-to-text takes 28–153 s per class; the Malayalam class is slowest. Peak GPU memory
+was about 3.1 GB of 8 GB. The model is unloaded after each run. Through the web app, a 44-minute MP4 gives a full
+report in 52 s.
+
+**Finding the teacher.** The teacher's voice agrees with Zoom on 0.77–0.89 of segments in 11 of 12 classes.
+
+\* **weak_B558.** A lesson video starts at minute 34, and its narrator had the most words. In Whisper output its
+segments are shorter than Zoom's captions, so the "long captions" rule for video voices missed it, and the narrator
+was taken for the teacher. Video voices are now also recognised by a large share of words, 8+ words per segment
+and almost no questions:
+- teachers ask 3–7 questions per 100 words;
+- the narrator asked 0.1.
+
+The agreement figure stays low for a different reason. Zoom credits the shared video's audio to the teacher's own
+account, so the comparison counts the narrator's segments as "teacher" on the Zoom side.
+
+**What is weaker without a transcript.** Individual attention drops in most classes:
+- Children's voices are similar, so several children share one voice group.
+- A child's name can only be tied to a voice when the same voice keeps answering to it.
+
+Counts per child are approximate, and the report says so. The teacher's own words (introduction, and the next
+factors: homework and conclusion) carry over much better.
+
 ## Step 2: + introduction and rapport (2026-12-04)
 
 | Class | Gold | Individual attention | Introduction | Score /100 | LOO label |

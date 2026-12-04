@@ -25,6 +25,12 @@ def render(res: dict) -> str:
         f" · transcript covers {cov['ratio']:.0%} of the recording" + ("" if cov["covers_end"] else
                                                                        " (the end is missing)"))
     out.append(f"\n{c['minutes']} min · {c['children']} children speaking · {c['captions']} captions{cov_txt}")
+    src = res.get("source", {})
+    if src.get("asr_model"):
+        out.append(f"\n_No Zoom transcript: speech transcribed locally ({src['asr_model']} on "
+                   f"{src['asr_device']}, language {src['language']}) and {src['voices']} voices told apart by "
+                   f"sound. Children with "
+                   f"similar voices may be merged, so per-child counts are approximate._")
 
     for f in res["factors"]:
         out.append(f"\n### {f['title']}")

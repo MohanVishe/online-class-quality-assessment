@@ -8,7 +8,9 @@
     "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
   },
+  "runArgs": ["--gpus", "all"],
   "mounts": [
+    "source=hf-cache,target=/home/vscode/.cache/huggingface,type=volume",
     "source=${localEnv:HOME}/.claude,target=/home/vscode/.claude,type=bind",
     "source=${localWorkspaceFolderBasename}-venv,target=/workspace/.venv,type=volume",
     "source=uv-cache,target=/home/vscode/.cache/uv,type=volume",

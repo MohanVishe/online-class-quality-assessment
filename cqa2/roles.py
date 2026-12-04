@@ -26,7 +26,11 @@ class Roles:
     media: list[str]
 
 
-def assign(cues: list[Cue], media_words_per_cue: float = 18, media_min_share: float = 0.15) -> Roles:
+def assign(cues: list[Cue], media_words_per_cue: float = 18, media_min_share: float = 0.15,
+           media_max_q_per_100w: float = 0.5) -> Roles:
+    """A Media voice: a large share of the words, and either long captions or almost no questions (a lesson video
+    narrates; a teacher asks). Teachers in the labelled classes ask 3-7 questions per 100 words; video narration
+    under 0.4. The speaker asking the most questions is never Media."""
     words, moves, qs, n = Counter(), Counter(), Counter(), Counter()
     for c in cues:
         if c.speaker == UNKNOWN:
@@ -39,8 +43,11 @@ def assign(cues: list[Cue], media_words_per_cue: float = 18, media_min_share: fl
         raise ValueError("The transcript has no speaker names, so the teacher cannot be identified.")
     total = sum(words.values())
     top_q = max(qs, key=lambda s: qs[s])
-    media = [s for s in words if words[s] / total >= media_min_share
-             and words[s] / n[s] >= media_words_per_cue and s != top_q]
+    def narrates(s):   # children answer in 2-5 words per caption; narration runs 12+ even in Whisper segments
+        per = words[s] / n[s]
+        return per >= media_words_per_cue or (per >= 8 and 100 * qs[s] / words[s] < media_max_q_per_100w)
+
+    media = [s for s in words if words[s] / total >= media_min_share and s != top_q and narrates(s)]
     rest = [s for s in words if s not in media] or list(words)
     teacher = max(rest, key=lambda s: words[s] + 25 * moves[s] + 5 * qs[s])
     order = list(dict.fromkeys(c.speaker for c in cues))

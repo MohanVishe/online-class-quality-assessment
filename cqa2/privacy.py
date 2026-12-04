@@ -34,7 +34,7 @@ GENERIC = {
     "mobile", "tablet", "user", "zoom", "admin", "guest", "host", "mom", "mum", "dad", "papa", "mummy",
     "mother", "father", "teacher", "tutor", "coach", "sir", "maam", "mam", "academy", "class", "classes",
     "online", "the", "and", "from", "for", "kids", "kid", "student", "trainer", "faculty", "team", "official",
-    "x8", "eight", "s", "pc", "hp", "dell", "lenovo", "unknown", "speaker",
+    "x8", "eight", "s", "pc", "hp", "dell", "lenovo", "unknown", "speaker", "voice",
 }
 WORD = re.compile(r"[A-Za-z][A-Za-z0-9'’]*")
 SELF_NAMED = re.compile(r"\b(?:my name is|my name's|myself|this is)\s+([A-Za-z][a-z]{2,})", re.I)
