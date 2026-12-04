@@ -1,0 +1,41 @@
+# Local deployment: the app and a local Ollama server on a private network. Only the app's port is published.
+# Secrets and settings come from the host's environment or an env file you pass with --env-file (never baked in).
+#   docker compose up -d --build        then open http://127.0.0.1:${OCQA_PORT:-7870}
+services:
+  app:
+    build: .
+    image: ocqa:latest
+    ports: ["127.0.0.1:${OCQA_PORT:-7870}:7860"]
+    environment:
+      OCQA_LLM: ${OCQA_LLM:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      OCQA_LLM_FALLBACK: ${OCQA_LLM_FALLBACK:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      OCQA_API_TOKEN: ${OCQA_API_TOKEN:-}
+      OCQA_UI_USER: ${OCQA_UI_USER:-}
+      OCQA_UI_PASSWORD: ${OCQA_UI_PASSWORD:-}
+    volumes: ["models:/models"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    restart: unless-stopped
+  ollama:                 # only with --profile ollama, on a machine without the ollama container already running
+    profiles: [ollama]
+    image: ollama/ollama:latest
+    volumes: ["ollama:/root/.ollama"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    restart: unless-stopped
+volumes:
+  models:
+  ollama:
+    external: true      # the volume the models were pulled into
+networks:
+  default:
+    name: ocqa-net
+    external: true

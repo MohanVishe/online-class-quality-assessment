@@ -1,0 +1,16 @@
+.venv
+.env
+.git
+**/__pycache__
+.ruff_cache
+.pytest_cache
+.gradio
+.devcontainer
+tests
+scripts
+docs
+runs
+data
+*.mp4
+*.vtt
+*.wav
