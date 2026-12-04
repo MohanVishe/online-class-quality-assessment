@@ -35,3 +35,9 @@ factors:
     params:
       end_window_min: 12      # homework set within this many minutes of the teacher's last words counts as "at the end"
       ack_window_s: 30        # a child answering within this many seconds counts as acknowledging it
+
+  conclusion:
+    enabled: true
+    weight: 15                # the closing mirrors the introduction
+    params:
+      window_min: 6           # the closing: this many minutes before the teacher's last words

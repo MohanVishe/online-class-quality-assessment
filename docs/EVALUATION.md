@@ -7,6 +7,26 @@ are not in this repo.
 Leave-one-out refits only the label cut-points on the other nine classes. The factor's thresholds were set while
 looking at all ten, so the exact-label figure is optimistic. Spearman does not depend on cut-points.
 
+## Step 4: + conclusion (2026-12-04)
+
+The last 6 minutes of the teacher's talk: a recap (1.75), asking for doubts (0.75), the next class (0.75), a
+goodbye (0.75).
+
+| Class | Gold | Conclusion (0–4) | What the evidence shows |
+|---|---|---|---|
+| good_B552 | Good | 3.25 | "So, what did we learn today?", next class, goodbye |
+| average_B435 | Average | 2.25 | doubts, next class, goodbye; no recap |
+| excellent_B472, excellent_B491, good_B435, weak_B482 | mixed | 1.5 | next class and goodbye only |
+| weak_B558 | Poor | 1.5 | asks for questions, next class, no goodbye; reviewer: "need better conclusion" |
+| average_B516, quality-issue_B392 | mixed | 0.75 | goodbye only |
+| quality-issue_B441 | Poor | not assessed | transcript misses the end |
+
+- Conclusion alone: Spearman 0.32 on 9 classes. A recap is rare: only one class has one.
+- Combined (four factors): Spearman **0.44**; leave-one-out exact 4/10, within one 7/10. Exact now equals the
+  baseline; within one is still one short.
+- From the recording alone, the scores match in 8 of the 10 labelled classes. good_B435 drops from 1.5 to 0, and
+  weak_B558 from 1.5 to 0.75: Whisper splits the last lines differently from Zoom's captions.
+
 ## Step 3: + homework (2026-12-04)
 
 | Class | Gold | Homework (0–4) | Evidence | Reviewer note |
