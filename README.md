@@ -14,6 +14,47 @@ With a transcript, Zoom's speaker names tell who is who. With only a recording:
 - voices are told apart by their sound, with CAM++ speaker embeddings via sherpa-onnx
 - the result then goes through exactly the same steps as a Zoom transcript.
 
+## Install and run (one command)
+
+**You need:**
+- Docker with Compose v2.24 or newer, running. On Windows: Docker Desktop with WSL 2.
+- About 15 GB of free disk: the app image, the local LLM (6.6 GB) and the speech models.
+- Optional: an NVIDIA GPU with the NVIDIA Container Toolkit, or Docker Desktop's GPU support on Windows. Without one,
+  everything runs on the CPU, more slowly.
+
+```bash
+git clone https://github.com/MohanVishe/online-class-quality-assessment.git
+cd online-class-quality-assessment
+./install.sh            # on Windows: run this in a WSL (Ubuntu) terminal or Git Bash
+```
+
+`install.sh` checks Docker, uses the GPU if Docker can reach one, builds the app, starts a local Ollama container,
+pulls the model and waits until the app answers. Then open **http://127.0.0.1:7870**, upload a class recording
+(`.mp4`) and/or its Zoom transcript (`.vtt`), and press **Assess the class**. A live panel shows each step; a class
+takes about 3–4 minutes on an 8 GB GPU.
+
+| Option | What it does |
+|---|---|
+| `./install.sh --cpu` | No GPU: CPU only (adds `docker-compose.cpu.yml`) |
+| `./install.sh --no-llm` | Skip the local LLM; the four LLM factors then say "not assessed" |
+| `./install.sh --model qwen3.5:4b` | A smaller or different Ollama model |
+| `OCQA_PORT=8080 ./install.sh` | Another port (default 7870) |
+| `OCQA_SAMPLES=/path/to/reports ./install.sh` | Show saved assessments (`*.json`) in a **Past assessments** tab |
+
+**Stop:** `docker compose -p ocqa down`. **Start again:** `./install.sh` (fast once built). **Logs:**
+`docker compose -p ocqa logs -f app`. **Remove everything:** `docker compose -p ocqa down --rmi local` and
+`docker volume rm ollama ocqa_models`.
+
+**Sharing it:** the app listens on 127.0.0.1 only. To give someone a link, set `OCQA_API_TOKEN` (protects the JSON
+API) and put a tunnel in front, for example `docker run -d --network ocqa-net cloudflare/cloudflared tunnel --url
+http://ocqa-app-1:7860`. Anyone with the link can use the upload page.
+
+**If something fails:**
+- "Docker is installed but not running": start Docker Desktop and run `./install.sh` again.
+- GPU errors on start: run `./install.sh --cpu`.
+- The LLM factors say "not assessed": check `docker exec ollama ollama list` (or `docker compose -p ocqa logs
+  ollama`) and that the model finished downloading.
+
 ## How it works
 
 ```
@@ -171,7 +212,8 @@ uses a smaller model on the CPU. The models are downloaded once, on first use:
 | `cqa2/review.py` | The second reviewer |
 | `cqa2/scoring.py`, `report.py`, `report_html.py` | Weighted score and label. The Markdown and HTML reports |
 | `scripts/` | Command-line assessment, evaluation (`run_eval.py`), factor ranking (`rank_factors.py`), local model benchmark (`bench_llm.py`) |
-| `Dockerfile`, `docker-compose.yml` | Production image and local deployment |
+| `install.sh` | One-command install: Docker checks, GPU or CPU, build, local LLM, health check |
+| `Dockerfile`, `docker-compose.yml`, `docker-compose.cpu.yml` | Production image, local deployment, CPU-only override |
 | `docs/` | Approach, evaluation results, privacy |
 
 ## Data

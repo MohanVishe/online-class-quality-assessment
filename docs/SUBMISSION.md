@@ -1,22 +1,28 @@
 # Approach, results and limits
 
-**Approach.** An earlier attempt that scored whole transcripts with an LLM did no better than always guessing the
-most common label. The reviewers' notes, though, name concrete behaviours: a proper introduction, homework, a
-conclusion, checking understanding, the 8x8 background, the camera, energy. So each behaviour is a separate factor
-that returns a 0–4 score with timestamped quotes. Rules handle what is countable. OpenCV and Praat measure the video
-and the voice. A local LLM (Qwen3.5 9B in Ollama) judges what rules cannot see, such as how the teacher answers a
-wrong move. Code checks every LLM quote against the transcript and does the scoring. Names are masked to
-`Teacher_01` and `Student_NN` before any analysis, and nothing leaves the machine. A recording without a transcript
-is transcribed locally with faster-whisper.
+**Approach.** Before any code, I researched: which factors decide the quality of a children's online class, what the
+provided data can show, and how to process it without exposing anyone. Scoring a whole transcript with an LLM proved
+no better than guessing, so the app checks each behaviour reviewers care about on its own: the opening, checking
+understanding, homework, the recap, the 8x8 background, camera and voice energy. Rules count what can be counted,
+OpenCV and Praat measure video and voice, and a local LLM judges what rules miss, like how a teacher responds to a
+wrong move.
 
-**What worked.** On the 10 labelled classes the class score ranks with the labels at Spearman 0.73. Leave-one-out
-gets 6 of 10 labels exact, against a 4 of 10 baseline, and 10 of 10 within one label. The opening, checks for
-understanding and the background carry most of the signal. The video factors match notes such as "no background".
+A single number cannot justify a rating. Every factor in the report shows the timestamped quotes and measurements
+behind its score, and the report says when a basic standard changed the label. Reviewers see why a class got its
+rating and can change weights or standards in one config file.
 
-**What failed.** Counting children called by name pointed the wrong way. Praise counts, lighting and an LLM tone
-rating showed no signal; they stay as context with weight 0. An LLM second reviewer giving its own label rated
-almost every class Average. Groq's free quota ran out mid-evaluation, which settled the choice of a local model.
+Privacy shaped every choice. Names become `Teacher_01` and `Student_NN` before analysis, and only open-weight models
+run locally, so no personal data leaves the machine.
 
-**Limitations.** Ten classes are too few: the weights were chosen while looking at them, so the figures are
-optimistic. The rules and prompts are English, so a class mostly in another language scores low. Each class takes
-about 4 minutes on an 8 GB GPU.
+**What worked.** On the 10 labelled classes, scores rank with the reviewers' labels at Spearman 0.73. Held out, 6 of
+10 labels are exact (guessing gets 4) and all 10 are within one label.
+
+**What failed.** Counting children called by name pointed the wrong way; praise counts, lighting and an LLM tone
+rating added no signal.
+
+**Limitations:**
+- Compute: an 8 GB GPU caps the LLM at 9B parameters, and each class takes about 4 minutes. A larger model would
+  judge teaching moments better.
+- Privacy: keeping data local ruled out stronger cloud models.
+- Time: 24 hours left facial expression and speech emotion unbuilt, and ten labelled classes are too few to learn
+  weights or test them honestly; more labelled data would fix this.

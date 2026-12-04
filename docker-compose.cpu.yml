@@ -1,0 +1,7 @@
+# CPU-only override for machines without an NVIDIA GPU (install.sh --cpu adds it):
+#   docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d --build
+services:
+  app:
+    deploy: !reset {}
+  ollama:
+    deploy: !reset {}

@@ -5,6 +5,7 @@ Everything runs on this machine. Names are masked before analysis, and uploads a
 from __future__ import annotations
 
 import json
+import os
 import queue
 import tempfile
 import threading
@@ -25,6 +26,26 @@ on this machine and voices are told apart by their sound (about 1–2 minutes fo
 
 The class is rated **Poor, Average, Good or Excellent** from the factors switched on in `factors.yaml`, each backed
 by timestamped quotes. Names are masked before analysis: `Teacher_01`, `Student_NN`, other names `Name_NN`."""
+
+
+SAMPLES = Path(os.environ.get("OCQA_SAMPLES_DIR", "/samples"))   # saved assessments (JSON), mounted at run time
+EXPECTED = {"excellent": "Excellent", "good": "Good", "average": "Average", "weak": "Poor (Weak)",
+            "quality-issue": "Poor (Quality issue)", "demo": "not labelled"}
+
+
+def past_assessments() -> dict[str, dict]:
+    if not SAMPLES.is_dir():
+        return {}
+    return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(SAMPLES.glob("*.json"))}
+
+
+def past_table(past: dict) -> list[list]:
+    rows = []
+    for name, res in past.items():
+        o = res["overall"]
+        rows.append([name, EXPECTED.get(name.rsplit("_", 1)[0], "-"), o["label"], o["score"],
+                     scoring.standards_note(o) or "-"])
+    return rows
 
 
 def factor_table() -> list[list]:
@@ -132,7 +153,7 @@ def run(vtt_file, video_file):
 
 with gr.Blocks(title="Online class quality assessment", delete_cache=(1800, 3600)) as demo:
     gr.Markdown(INTRO)
-    with gr.Row():
+    with gr.Tab("Assess a class"), gr.Row():
         with gr.Column(scale=1):
             vid = gr.File(label="Recording (.mp4)", file_types=[".mp4", ".mkv", ".webm", ".mov", ".m4a", ".wav"],
                           type="filepath")
@@ -150,6 +171,17 @@ with gr.Blocks(title="Online class quality assessment", delete_cache=(1800, 3600
                 meas = gr.JSON()
             dl = gr.File(label="Download report", file_count="multiple")
     btn.click(run, [vtt, vid], [status, rep, out, meas, dl])
+
+    PAST = past_assessments()
+    if PAST:
+        with gr.Tab(f"Past assessments ({len(PAST)})"):
+            gr.Markdown("The sample classes, already assessed with the current settings. The expected rating is the "
+                        "reviewers' label from the dataset. Pick a class to read its full report.")
+            gr.Dataframe(past_table(PAST), headers=["class", "expected", "predicted", "score", "basic standards"],
+                         interactive=False, wrap=True)
+            pick = gr.Dropdown(list(PAST), label="Class", value=None)
+            past_rep = gr.HTML()
+            pick.change(lambda k: report_html.render_html(PAST[k]) if k else "", pick, past_rep)
 
 if __name__ == "__main__":
     demo.queue(default_concurrency_limit=1, max_size=8).launch(

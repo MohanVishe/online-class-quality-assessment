@@ -16,7 +16,10 @@ services:
       OCQA_API_TOKEN: ${OCQA_API_TOKEN:-}
       OCQA_UI_USER: ${OCQA_UI_USER:-}
       OCQA_UI_PASSWORD: ${OCQA_UI_PASSWORD:-}
-    volumes: ["models:/models"]
+    volumes:
+      - models:/models
+      # optional: a folder of saved assessments (*.json) shown in the "Past assessments" tab
+      - ${OCQA_SAMPLES:-./samples}:/samples:ro
     deploy:
       resources:
         reservations:
