@@ -13,6 +13,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY cqa2 ./cqa2
 COPY app.py api.py factors.yaml README.md ./
+COPY docs/COMPARISON.md ./docs/
 RUN uv sync --frozen --no-dev && mkdir -p /models && chown app /models
 USER app
 EXPOSE 7860

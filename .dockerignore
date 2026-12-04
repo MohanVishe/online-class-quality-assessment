@@ -9,6 +9,7 @@
 tests
 scripts
 docs
+!docs/COMPARISON.md
 runs
 data
 *.mp4

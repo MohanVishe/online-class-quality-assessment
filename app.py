@@ -180,8 +180,31 @@ with gr.Blocks(title="Online class quality assessment", delete_cache=(1800, 3600
             gr.Dataframe(past_table(PAST), headers=["class", "expected", "predicted", "score", "basic standards"],
                          interactive=False, wrap=True)
             pick = gr.Dropdown(list(PAST), label="Class", value=None)
-            past_rep = gr.HTML()
-            pick.change(lambda k: report_html.render_html(PAST[k]) if k else "", pick, past_rep)
+            with gr.Tab("Report"):
+                past_rep = gr.HTML()
+            with gr.Tab("Plain text"):
+                past_md = gr.Markdown()
+            with gr.Tab("Measurements"):
+                past_meas = gr.JSON()
+            past_dl = gr.File(label="Download report", file_count="multiple")
+            comparison = Path(__file__).parent / "docs" / "COMPARISON.md"
+            if comparison.exists():
+                with gr.Accordion("Comparison report: predicted vs expected, factor by factor, for every class",
+                                  open=False):
+                    gr.Markdown(comparison.read_text(encoding="utf-8"))
+
+            def show_past(k):
+                if not k:
+                    return "", "", None, None
+                res = PAST[k]
+                d = Path(tempfile.mkdtemp())
+                files = {d / f"{k}.html": report_html.page(res), d / f"{k}.md": report.render(res),
+                         d / f"{k}.json": json.dumps(res, indent=1)}
+                for p, text in files.items():
+                    p.write_text(text, encoding="utf-8")
+                return report_html.render_html(res), report.render(res), res, [str(p) for p in files]
+
+            pick.change(show_past, pick, [past_rep, past_md, past_meas, past_dl])
 
 if __name__ == "__main__":
     demo.queue(default_concurrency_limit=1, max_size=8).launch(
