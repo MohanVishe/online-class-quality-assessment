@@ -47,3 +47,9 @@ factors:
     weight: 10                # only assessed when a new joiner is mentioned; never a penalty otherwise
     params:
       window_min: 5           # an invitation or self-introduction within this many minutes of the mention counts
+
+  understanding:
+    enabled: true
+    weight: 20                # rated critical in the framework (priority 5)
+    params:
+      min_minutes: 10

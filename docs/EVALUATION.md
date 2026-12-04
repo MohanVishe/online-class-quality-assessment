@@ -7,6 +7,28 @@ are not in this repo.
 Leave-one-out refits only the label cut-points on the other nine classes. The factor's thresholds were set while
 looking at all ten, so the exact-label figure is optimistic. Spearman does not depend on cut-points.
 
+## Step 6: + checks for understanding (2026-12-04)
+
+Rated critical in the framework. The factor counts three kinds of teacher moves per 10 minutes:
+- asking the whole class to respond: "everyone, tell me", answers in the chat, a show of hands;
+- asking for reasoning: "why…?", "how did you…?", "what if…?";
+- following up an answer: "are you sure?", "look again".
+
+A bare "Understood?" is counted and shown but earns nothing.
+
+| Class | Gold | Score | | Class | Gold | Score |
+|---|---|---|---|---|---|---|
+| excellent_B491 | Excellent | 2.40 | | average_B435 | Average | 1.16 |
+| excellent_B472 | Excellent | 1.58 | | average_B516 | Average | 0.98 |
+| good_B552 | Good | 1.60 | | quality-issue_B441 | Poor | 1.95 |
+| good_B435 | Good | 1.12 | | quality-issue_B392 | Poor | 1.03 (12 bare "any doubt?") |
+| weak_B558 | Poor | 0.91 | | weak_B482 | Poor | 0.29 |
+
+- Alone: Spearman **0.58**. The first version scored 0.70, but it counted "I have put the link in the chat" and
+  "I'll explain it" as checks. With those fixed, every quoted match is a real check, so 0.58 is the honest figure.
+- Combined (six factors): Spearman **0.51**; leave-one-out exact 4/10 (equal to the baseline), within one 7/10.
+- No class reaches the full rate. Whole-class responses are rare in all ten classes.
+
 ## Step 5: + new joiners, and a masking fix (2026-12-04)
 
 **New joiners.** The factor is assessed only when the teacher mentions a new child. In the 10 labelled classes

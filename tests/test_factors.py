@@ -73,3 +73,13 @@ def test_new_joiner_check_in_and_late_arrival():
     assert NewJoiners().run(ctx_for(rows)).score == 1.5
     rows = BODY + [(20, TEACHER, "Okay, Student_02 has joined. Let's start.")]
     assert NewJoiners().run(ctx_for(rows)).status == "insufficient_evidence"
+
+
+def test_understanding_counts_real_checks_not_logistics():
+    from cqa2.factors.understanding import Understanding
+    rows = BODY + [(60 * m, TEACHER, "Everyone, type your answer in the chat. Why did you play Nf3? Are you sure?")
+                   for m in range(1, 25, 3)]
+    assert Understanding().run(ctx_for(rows)).score == 4.0
+    rows = BODY + [(60 * m, TEACHER, "I have put it in the chat box. I'll explain it. Understood?") for m in range(1, 25, 3)]
+    r = Understanding().run(ctx_for(rows))
+    assert r.score == 0.0 and r.metrics["general_checks"] >= 8
