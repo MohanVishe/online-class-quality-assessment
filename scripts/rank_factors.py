@@ -26,12 +26,16 @@ def total(res: dict, weights: dict, drop: str | None = None) -> float:
     return 25 * sum(weights[f["key"]] * f["score"] for f in fs) / w if w else 0.0
 
 
-def loo(totals: list[float], golds: list[int]) -> tuple[int, int]:
-    rows = list(zip(totals, golds))
+def gate(res: dict, cfg: dict) -> str | None:
+    return scoring.standards(res["factors"], cfg)["gate"]
+
+
+def loo(totals: list[float], golds: list[int], gates: list | None = None) -> tuple[int, int]:
+    rows = list(zip(totals, golds, gates or [None] * len(totals)))
     ex = wi = 0
     for i in range(len(rows)):
         cuts = fit_cuts(rows[:i] + rows[i + 1:])
-        p = sum(rows[i][0] >= c for c in cuts)
+        p = scoring.label_index(rows[i][0], cuts, rows[i][2])
         ex += p == golds[i]
         wi += abs(p - golds[i]) <= 1
     return ex, wi
@@ -50,8 +54,9 @@ def main():
         if gold is not None and p.exists():
             rows.append((json.loads(p.read_text()), gold))
     golds = [g for _, g in rows]
+    gates = [gate(r, cfg) for r, _ in rows]
     base = [total(r, weights) for r, _ in rows]
-    bex, bwi = loo(base, golds)
+    bex, bwi = loo(base, golds, gates)
     print(f"{len(rows)} labelled classes. All factors: Spearman {spearman(base, golds)}, LOO exact {bex}, within {bwi}")
     print(f"{'factor':22s} {'w':>3s} {'n':>3s} {'alone':>6s} {'drop: rho':>10s} {'d_rho':>6s} {'exact':>6s} {'within':>7s}")
     out = []
@@ -62,12 +67,12 @@ def main():
         alone = spearman([s for s, _ in ok], [g for _, g in ok]) if len(ok) >= 4 else float("nan")
         t = [total(r, weights, drop=k) for r, _ in rows]
         rho = spearman(t, golds)
-        ex, wi = loo(t, golds)
+        ex, wi = loo(t, golds, gates)
         out.append((k, weights[k], len(ok), alone, rho, rho - spearman(base, golds), ex, wi))
     for k, w, n, al, rho, d, ex, wi in sorted(out, key=lambda x: x[5]):
         print(f"{k:22s} {w:3d} {n:3d} {al:6.2f} {rho:10.2f} {d:+6.2f} {ex:6d} {wi:7d}")
     print("d_rho < 0: removing the factor lowers agreement (it helps). d_rho > 0: it hurts.")
-    print(f"Cut-points fitted on all {len(rows)} with these weights: {fit_cuts(list(zip(base, golds)))}")
+    print(f"Cut-points fitted on all {len(rows)} with these weights: {fit_cuts(list(zip(base, golds, gates)))}")
 
 
 if __name__ == "__main__":

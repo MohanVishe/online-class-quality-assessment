@@ -197,3 +197,21 @@ def test_recording_cues_go_through_the_same_steps():
 def test_every_configured_factor_is_registered():
     for key in scoring.load_config()["factors"]:
         assert key in REGISTRY
+
+
+def test_basic_standards_cap_and_floor():
+    from cqa2 import scoring
+
+    cfg = {"standards": {"min_score": 2.0, "factors": ["background", "introduction"]}}
+    ok = [{"key": "background", "status": "assessed", "score": 3.0},
+          {"key": "introduction", "status": "assessed", "score": 2.5}]
+    bad = [{**ok[0], "score": 1.0}, ok[1]]
+    half = [ok[1]]                                   # background not assessed (no recording)
+    assert scoring.standards(ok, cfg)["gate"] == "floor"
+    assert scoring.standards(bad, cfg) == {"checked": ["background", "introduction"], "failed": ["background"],
+                                           "gate": "cap"}
+    assert scoring.standards(half, cfg)["gate"] is None
+    cuts = [50, 60, 70]
+    assert scoring.label_index(40, cuts, "floor") == 1     # passes the basics: not Poor
+    assert scoring.label_index(80, cuts, "cap") == 1       # fails one: Average at best
+    assert scoring.label_index(40, cuts, None) == 0

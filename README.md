@@ -63,7 +63,7 @@ because on the labelled classes they showed no signal or pointed the wrong way (
 | Opening quality (LLM) | Greeting, rapport and engaging the children before teaching, in the first 8 minutes | transcript + LLM |
 | Closing quality (LLM) | Recap, checking learning, next steps and a warm goodbye, in the last 8 minutes | transcript + LLM |
 | Pleasant, patient tone (LLM) *(context)* | Wording, praise and patience in three 5-minute samples across the class | transcript + LLM |
-| Responds to wrong answers (LLM) | When a child answers wrongly: does the teacher guide or explain, or just give the answer? | transcript + LLM |
+| Responds to wrong answers (LLM) | After a wrong answer, whether the teacher guides with a hint, explains why, or only gives the right move | transcript + LLM |
 
 The video and voice factors need the recording. With a transcript alone they are "not assessed", and the other
 weights are renormalised. Frames are analysed with OpenCV and pitch with Praat (parselmouth), both locally on the
@@ -79,9 +79,18 @@ and it never changes the score.
 
 ## Results
 
-On the 10 labelled classes, the class score ranks with the reviewers' labels at Spearman 0.67. Leave-one-out gets 6
-of 10 labels exact (always guessing the most common label gets 4) and 9 of 10 within one label. The weights were
-chosen while looking at these classes, so expect less on a new recording. Details:
+On the 10 labelled classes, the class score ranks with the reviewers' labels at Spearman 0.73. Leave-one-out gets 6
+of 10 labels exact (always guessing the most common label gets 4) and 10 of 10 within one label. The weights and the
+basic-standards rule were chosen while looking at these classes, so expect less on a new recording. Per-class
+comparison with every factor's points: [docs/COMPARISON.md](docs/COMPARISON.md).
+
+**Basic standards.** The background, camera and face, technical readiness and the opening are also standards
+(`standards:` in `factors.yaml`). Failing one caps the label at Average; passing all four floors it at Average. The
+report says when this changed the label.
+
+**Scripts.** `run_eval.py` (all classes, leave-one-out), `compare_report.py` (per-class report),
+`rank_factors.py` (drop-one ranking), `what_if.py` (weight changes), `calibrate.py` (fitted weights, nested
+leave-one-out). Details:
 [docs/EVALUATION.md](docs/EVALUATION.md). Approach and limits in 300 words: [docs/SUBMISSION.md](docs/SUBMISSION.md).
 How AI assistants were used: [docs/AI-LOG.md](docs/AI-LOG.md).
 

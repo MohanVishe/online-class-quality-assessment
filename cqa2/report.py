@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .factors.base import mmss
+from .scoring import standards_note
 
 ICON = {"strength": "**Strength:**", "concern": "**Concern:**", "note": "**Note:**"}
 
@@ -20,6 +21,8 @@ def render(res: dict) -> str:
         elif o["margin"] is not None and o["margin"] < 3:
             out.append(f"_Close to a label boundary ({o['margin']} points away): "
                        f"low confidence in the exact label._")
+        if standards_note(o):
+            out.append(standards_note(o))
     cov = c["coverage"]
     cov_txt = "" if cov["media_s"] is None else (
         f" · transcript covers {cov['ratio']:.0%} of the recording" + ("" if cov["covers_end"] else

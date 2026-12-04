@@ -69,6 +69,27 @@ for other data. Update code with /code-map , review with /ponytail , update docu
 
 **7. (09:42)** continue : once done complete all the pending requirements and docs .
 
+**8.** A screenshot of the Good B435 class rated Poor (42.0), and:
+
+> 1. Document Processing Transparency: When documents are uploaded through the UI, immediately show that processing
+> has started. Display the current processing stage and explain what the system is doing at each step. Keep the
+> process transparent so users know what is happening instead of seeing no feedback.
+> 2. Review Evaluation Weights and Strictness: I tested a document that should receive a Good rating, but the system
+> classified it as Poor. The required details are being extracted correctly, so the issue appears to be with our
+> evaluation logic. Review the evaluation weights, scoring factors, and strictness to understand why the score is
+> lower than expected.
+> 3. Test the Entire Dataset and Calibrate Evaluation: Run the evaluation against all documents in the provided
+> dataset. Compare the model's predictions with the actual expected scores/ratings for each document. Generate a
+> detailed report showing: document name, extracted information, model-predicted rating, actual expected rating,
+> score breakdown by evaluation factor, differences and possible reasons for incorrect ratings. Based on the
+> results, adjust the evaluation weights, factors, and scoring thresholds to improve accuracy.
+> 4. Final Validation and Reporting: Repeat the evaluation after making adjustments. Continue testing and
+> fine-tuning until the predicted ratings are reasonably aligned with the expected ratings. Once the evaluation is
+> working correctly, share the updated evaluation weights, scoring configuration, and a final comparison report
+> with the results.
+
+What came of it: [EVALUATION.md](EVALUATION.md) step 13 and [COMPARISON.md](COMPARISON.md).
+
 ## What came out of it, and what went wrong
 
 The full record of every step, with numbers, is in [EVALUATION.md](EVALUATION.md). The turning points:

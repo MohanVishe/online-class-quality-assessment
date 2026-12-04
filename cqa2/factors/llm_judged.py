@@ -62,6 +62,7 @@ class _LLM(Factor):
             text = llm.window_text(ctx.cues, a, b)
             if len(text) < 200:
                 continue
+            ctx.say(f"  LLM ({llm.model_name()}) reading minutes {max(0, a) / 60:.0f}-{b / 60:.0f}")
             try:
                 out = llm.ask(SYSTEM, f"{question}\n{SCALE}\n\nTranscript:\n{text}", JUDGEMENT, payload=text)
             except llm.OutboundRefused as e:
@@ -99,6 +100,7 @@ def _teacher_bounds(ctx: ClassContext) -> tuple[float, float]:
 @register("llm_opening")
 class LLMOpening(_LLM):
     title = "Opening quality (LLM)"
+    about = "the local LLM rates the first 8 minutes for rapport and engagement, with quotes"
     defaults = {"window_min": 8}
 
     def run(self, ctx: ClassContext) -> FactorResult:
@@ -114,6 +116,7 @@ class LLMOpening(_LLM):
 @register("llm_closing")
 class LLMClosing(_LLM):
     title = "Closing quality (LLM)"
+    about = "the local LLM rates the last 8 minutes for recap, checking learning and goodbye"
     defaults = {"window_min": 8}
 
     def run(self, ctx: ClassContext) -> FactorResult:
@@ -131,6 +134,7 @@ class LLMClosing(_LLM):
 @register("llm_tone")
 class LLMTone(_LLM):
     title = "Pleasant, patient tone (LLM)"
+    about = "the local LLM rates three 5-minute samples for warmth and patience"
     defaults = {"window_min": 5, "at": [0.25, 0.5, 0.75]}
 
     def run(self, ctx: ClassContext) -> FactorResult:
@@ -148,6 +152,7 @@ class LLMTone(_LLM):
 @register("llm_misconceptions")
 class LLMMisconceptions(_LLM):
     title = "Responds to wrong answers (LLM)"
+    about = "the local LLM finds wrong answers and how the teacher responded"
     defaults = {"window_min": 10, "max_windows": 9, "min_episodes": 2}   # 9: windows stay <=10 min up to 90 min
 
     def run(self, ctx: ClassContext) -> FactorResult:
@@ -167,6 +172,7 @@ class LLMMisconceptions(_LLM):
             text = llm.window_text(ctx.cues, a + i * step, a + (i + 1) * step)
             if len(text) < 200:
                 continue
+            ctx.say(f"  LLM ({llm.model_name()}) looking for wrong answers, part {i + 1} of {n}")
             try:
                 out = llm.ask(SYSTEM, f"{q}\n\nTranscript:\n{text}", EPISODES, payload=text)
             except llm.OutboundRefused as e:

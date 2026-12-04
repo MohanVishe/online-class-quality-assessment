@@ -31,6 +31,7 @@ GENERIC = re.compile(r"\b(understood|understand\?|clear\?|is it clear|got it\?|e
 @register("understanding")
 class Understanding(Factor):
     title = "Checks for understanding"
+    about = "counts whole-class answers, 'why' questions and follow-ups per 10 minutes of talk"
     defaults = {"targets_per_10min": {"whole_class": 1.0, "reasoning": 2.0, "corrective": 1.0},
                 "parts": {"whole_class": 0.35, "reasoning": 0.4, "corrective": 0.25},
                 "min_minutes": 10, "max_examples": 2}
@@ -44,7 +45,8 @@ class Understanding(Factor):
         found = {k: [t for t in t_turns if rx.search(t.text)]
                  for k, rx in (("whole_class", WHOLE_CLASS), ("reasoning", REASONING), ("corrective", CORRECTIVE))}
         generic = [t for t in t_turns if GENERIC.search(t.text)]
-        rates = {k: len(v) / span * 10 for k, v in found.items()}
+        talk = max(1.0, ctx.talk_minutes(t_turns[0].start, t_turns[-1].end))   # silence is not missed teaching
+        rates = {k: len(v) / talk * 10 for k, v in found.items()}
         score = 4 * sum(p["parts"][k] * min(1.0, rates[k] / p["targets_per_10min"][k]) for k in found)
 
         labels = {"whole_class": "Lets many children respond", "reasoning": "Asks for reasoning",

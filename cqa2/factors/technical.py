@@ -29,6 +29,7 @@ HEAR_CHECK = re.compile(r"\b(?:can|could) (?:you|everyone|everybody)(?: all| guy
 @register("technical")
 class Technical(Factor):
     title = "Technical readiness"
+    about = "finds raised sound, video or connection problems and long silences"
     defaults = {"merge_s": 60, "silence_min_s": 60, "free_moments": 1, "opening_min": 5}
 
     def run(self, ctx: ClassContext) -> FactorResult:

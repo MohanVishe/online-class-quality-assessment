@@ -17,6 +17,7 @@ def _points(x: float, steps: list[float], higher_is_better: bool = True) -> int:
 @register("participation")
 class Participation(Factor):
     title = "Children's share of talk"
+    about = "measures the children's share of the words and the longest talk without a child"
     defaults = {"share_steps": [0.06, 0.12, 0.18, 0.25], "monologue_steps_min": [12, 8, 5, 3], "min_minutes": 10}
 
     def run(self, ctx: ClassContext) -> FactorResult:
@@ -32,7 +33,8 @@ class Participation(Factor):
         tw, kw = words(t), words(kids)
         share = kw / max(1, tw + kw)
         stamps = [a] + [c.start for c in kids if a <= c.start <= b] + [b]
-        gaps = [(stamps[i + 1] - stamps[i], stamps[i]) for i in range(len(stamps) - 1)]
+        # the gap is counted in talk time: a quiet puzzle-solving stretch is not the teacher talking over the class
+        gaps = [(60 * ctx.talk_minutes(stamps[i], stamps[i + 1]), stamps[i]) for i in range(len(stamps) - 1)]
         gap, at = max(gaps)
         s1 = _points(share, p["share_steps"])
         s2 = _points(gap / 60, p["monologue_steps_min"], higher_is_better=False)
@@ -40,13 +42,13 @@ class Participation(Factor):
         ev = [Evidence(a, "strength" if s1 >= 3 else "concern" if s1 <= 1 else "note",
                        f"Children spoke {share:.0%} of the words ({kw} of {tw + kw}).")]
         ev.append(Evidence(at, "concern" if s2 <= 1 else "note",
-                           f"Longest stretch with no child speaking: {gap / 60:.1f} min, from {mmss(at)}."))
+                           f"Longest stretch of talk with no child speaking: {gap / 60:.1f} min of talk, from {mmss(at)}."))
         busiest = max(ctx.children, key=lambda ch: sum(len(c.text.split()) for c in kids if c.speaker == ch))
         first = next((c for c in kids if c.speaker == busiest and len(c.text.split()) >= 4), None)
         if first:
             ev.append(Evidence(first.start, "note", f'{busiest} talks most, e.g. "{clip(first.text, 120)}"'))
         return FactorResult(self.key, self.title, "assessed", round(score, 2), "medium",
                             f"Children spoke {share:.0%} of the words; the longest stretch without a child "
-                            f"speaking was {gap / 60:.1f} min.", ev,
+                            f"speaking was {gap / 60:.1f} min of talk (silence not counted).", ev,
                             {"child_word_share": round(share, 3), "longest_gap_min": round(gap / 60, 1),
                              "share_points": s1, "gap_points": s2})

@@ -102,7 +102,7 @@ def test_participation_lecture_scores_low():
     from cqa2.factors.participation import Participation
 
     rows = [
-        (60 + i * 30, TEACHER, "Now look at this position and see how the pieces work together here.") for i in range(50)
+        (60 + i * 3, TEACHER, "Now look at this position and see how the pieces work together.") for i in range(500)
     ] + [(70, KIDS[0], "Yes."), (1550, KIDS[1], "Okay.")]
     r = Participation().run(ctx_for(rows))
     assert r.status == "assessed" and r.score <= 0.5

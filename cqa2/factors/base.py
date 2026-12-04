@@ -51,11 +51,31 @@ class ClassContext:
     duration_s: float
     coverage: dict
     av: object | None = None   # cqa2.av.AV when a recording is given; None for a transcript alone
+    log: object = None         # progress callback (str -> None); factors report long steps through say()
+
+    def say(self, msg: str) -> None:
+        if self.log:
+            self.log(msg)
+
+    def talk_minutes(self, start: float = 0.0, end: float = float("inf")) -> float:
+        """Minutes in which someone speaks (union of caption spans) between start and end. Rates use this, not the
+        clock: children solving a puzzle in silence is not time the teacher failed to ask questions."""
+        spans = sorted((max(c.start, start), min(c.end, end)) for c in self.cues if c.end > start and c.start < end)
+        total, cur_a, cur_b = 0.0, None, None
+        for a, b in spans:
+            if cur_b is None or a > cur_b:
+                total += (cur_b - cur_a) if cur_b is not None else 0.0
+                cur_a, cur_b = a, b
+            else:
+                cur_b = max(cur_b, b)
+        total += (cur_b - cur_a) if cur_b is not None else 0.0
+        return total / 60
 
 
 class Factor:
     key = ""
     title = ""
+    about = ""             # one line for the progress panel: what this factor checks
     needs = "transcript"   # later: "audio", "video"
 
     def __init__(self, params: dict | None = None):

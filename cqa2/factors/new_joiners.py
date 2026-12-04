@@ -26,6 +26,7 @@ SELF_INTRO = re.compile(r"\b(my name is|i am in (?:class|grade|standard)|i'?m in
 @register("new_joiners")
 class NewJoiners(Factor):
     title = "Time for new joiners to introduce themselves"
+    about = "when a new child is mentioned, checks they were invited to introduce themselves"
     defaults = {"window_min": 5}
 
     def run(self, ctx: ClassContext) -> FactorResult:

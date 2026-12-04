@@ -21,9 +21,14 @@ class PrivacyError(RuntimeError):
     """Masking left a roster name in the output; nothing is reported."""
 
 
-def context_from_cues(cues: list[Cue], media_seconds: float | None = None) -> tuple[ClassContext, dict]:
+def context_from_cues(cues: list[Cue], media_seconds: float | None = None, log=None) -> tuple[ClassContext, dict]:
+    log = log or (lambda *_: None)
+    log(f"Finding the teacher and the children among {len({c.speaker for c in cues})} speakers")
     r = roles.assign(cues)
+    log(f"Masking names: {len(r.children)} children and the teacher get pseudonyms (Teacher_01, Student_NN); "
+        "other names become Name_NN")
     m = privacy.mask(cues, r.teacher, r.children, r.media)
+    log("Privacy check: searching the masked text for every real name seen")
     if m.leaks:
         raise PrivacyError(f"Name masking failed its leak check at {len(m.leaks)} caption(s); report withheld.")
     masked = m.cues
@@ -40,8 +45,11 @@ def context_from_cues(cues: list[Cue], media_seconds: float | None = None) -> tu
     return ctx, info
 
 
-def build_context(vtt_text: str, media_seconds: float | None = None) -> tuple[ClassContext, dict]:
-    return context_from_cues(ingest.parse_vtt(vtt_text), media_seconds)
+def build_context(vtt_text: str, media_seconds: float | None = None, log=None) -> tuple[ClassContext, dict]:
+    cues = ingest.parse_vtt(vtt_text)
+    if log and cues:
+        log(f"Reading the Zoom transcript: {len(cues)} captions, {cues[-1].end / 60:.0f} minutes")
+    return context_from_cues(cues, media_seconds, log)
 
 
 def cues_from_recording(path: str | Path, log=print) -> tuple[list[Cue], dict]:
@@ -70,17 +78,19 @@ def cues_from_recording(path: str | Path, log=print) -> tuple[list[Cue], dict]:
 
 def run_factors(ctx: ClassContext, cfg: dict) -> list:
     results = []
-    for key, fc in cfg["factors"].items():
-        if not fc.get("enabled", True):
-            continue
+    on = [(k, fc) for k, fc in cfg["factors"].items() if fc.get("enabled", True)]
+    for i, (key, fc) in enumerate(on, 1):
         if key not in REGISTRY:
             raise KeyError(f"factors.yaml names an unknown factor: {key}")
-        results.append(REGISTRY[key](fc.get("params")).run(ctx))
+        f = REGISTRY[key](fc.get("params"))
+        ctx.say(f"Factor {i} of {len(on)}: {f.title}" + (f" ({f.about})" if f.about else ""))
+        results.append(f.run(ctx))
     return results
 
 
 def _result(ctx: ClassContext, info: dict, cfg: dict, t0: float, source: dict) -> dict:
     results = run_factors(ctx, cfg)
+    ctx.say("Combining the factor scores into the class score and label")
     out = {
         "overall": scoring.combine(results, cfg),
         "factors": [r.to_dict() for r in results],
@@ -93,6 +103,7 @@ def _result(ctx: ClassContext, info: dict, cfg: dict, t0: float, source: dict) -
     if cfg.get("review_agent", {}).get("enabled", False):
         from . import review
 
+        ctx.say("Second reviewer: the local LLM reads every factor's result and evidence and gives its view")
         out["review"] = review.review(out)
         out["seconds"] = round(time.perf_counter() - t0, 2)
     return out
@@ -115,7 +126,8 @@ def assess(vtt_text: str, media_seconds: float | None = None, cfg: dict | None =
     cfg = cfg or scoring.load_config()
     if recording is not None and media_seconds is None:
         media_seconds = media.duration_s(recording)
-    ctx, info = build_context(vtt_text, media_seconds)
+    ctx, info = build_context(vtt_text, media_seconds, log)
+    ctx.log = log
     _with_av(ctx, recording, av_cache, log)
     src = "Zoom transcript" + (" + recording (video and voice)" if ctx.av else "")
     return _result(ctx, info, cfg, t0, {"source": src})
@@ -125,6 +137,7 @@ def assess_recording(path: str | Path, cfg: dict | None = None, log=print, av_ca
     t0 = time.perf_counter()
     cfg = cfg or scoring.load_config()
     cues, src = cues_from_recording(path, log)
-    ctx, info = context_from_cues(cues, media.duration_s(path))
+    ctx, info = context_from_cues(cues, media.duration_s(path), log)
+    ctx.log = log
     _with_av(ctx, path, av_cache, log)
     return _result(ctx, info, cfg, t0, src)

@@ -23,6 +23,7 @@ BYE = re.compile(r"\b(bye|see you|good ?night|thank you (?:all|everyone|so much)
 @register("conclusion")
 class Conclusion(Factor):
     title = "Conclusion and recap at the end"
+    about = "looks in the last minutes for a recap, questions for doubts, the next class and a goodbye"
     defaults = {"window_min": 6}
 
     def run(self, ctx: ClassContext) -> FactorResult:

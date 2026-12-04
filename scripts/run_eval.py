@@ -29,15 +29,18 @@ def classes(root: Path):
             yield cid, FOLDER_GOLD.get(name), vtt, (mp4s[0] if mp4s else None)
 
 
-def fit_cuts(rows: list[tuple[float, int]]) -> list[float]:
-    """3 cut-points minimising total label distance, then maximising exact hits, then margin."""
-    vals = sorted({round(t, 1) for t, _ in rows})
+def fit_cuts(rows: list[tuple]) -> list[float]:
+    """3 cut-points minimising total label distance, then maximising exact hits, then margin.
+    Rows are (score, gold) or (score, gold, gate); the gate is the basic-standards rule (scoring.label_index)."""
+    rows = [(r[0], r[1], r[2] if len(r) > 2 else None) for r in rows]
+    vals = sorted({round(t, 1) for t, _, _ in rows})
     cands = [(a + b) / 2 for a, b in zip(vals, vals[1:])] + [vals[0] - 1, vals[-1] + 1]
     best = None
     for cuts in itertools.combinations(sorted(set(cands)), 3):
-        err = sum(abs(sum(t >= c for c in cuts) - g) for t, g in rows)
-        exact = sum(sum(t >= c for c in cuts) == g for t, g in rows)
-        marg = min(abs(t - c) for t, _ in rows for c in cuts)
+        pred = [scoring.label_index(t, cuts, gate) for t, _, gate in rows]
+        err = sum(abs(p - g) for p, (_, g, _) in zip(pred, rows))
+        exact = sum(p == g for p, (_, g, _) in zip(pred, rows))
+        marg = min(abs(t - c) for t, _, _ in rows for c in cuts)
         key = (err, -exact, -marg)
         if best is None or key < best[0]:
             best = (key, list(cuts))
@@ -89,11 +92,11 @@ def main():
         (out / f"{cid}.html").write_text(report_html.page(res), encoding="utf-8")
         (rows if gold is not None else unlabelled).append((cid, gold, res))
 
-    totals = [(r["overall"]["score"] or 0.0, g) for _, g, r in rows]
+    totals = [(r["overall"]["score"] or 0.0, g, r["overall"]["standards"]["gate"]) for _, g, r in rows]
     loo = []
     for i in range(len(rows)):
         cuts = fit_cuts(totals[:i] + totals[i + 1:])
-        loo.append(sum(totals[i][0] >= c for c in cuts))
+        loo.append(scoring.label_index(totals[i][0], cuts, totals[i][2]))
     golds = [g for _, g, _ in rows]
     keys = [f["key"] for f in rows[0][2]["factors"]]
 
@@ -111,7 +114,7 @@ def main():
     within = sum(abs(p - g) <= 1 for p, g in zip(loo, golds))
     base_exact = max(sum(g == k for g in golds) for k in range(4))
     base_within = max(sum(abs(g - k) <= 1 for g in golds) for k in range(4))
-    print(f"\nSpearman (score vs label): {spearman([t for t, _ in totals], golds)}")
+    print(f"\nSpearman (score vs label): {spearman([t for t, _, _ in totals], golds)}")
     print(f"Exact, leave-one-out: {exact}/{n}  (always-the-most-common-label baseline {base_exact}/{n})")
     print(f"Within one label, leave-one-out: {within}/{n}  (best constant baseline {base_within}/{n})")
     for k in keys:

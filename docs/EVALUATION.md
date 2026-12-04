@@ -9,17 +9,65 @@ looking at all ten, so the exact-label figure is optimistic. Spearman does not d
 
 ## Current result (2026-12-04)
 
-17 factors run, 13 of them scored. Local LLM: Qwen3.5 9B.
+17 factors run, 13 of them scored, rates per minute of speech, and the basic-standards rule on the label.
+Local LLM: Qwen3.5 9B. Per-class table with every factor's points: [COMPARISON.md](COMPARISON.md).
 
-| | Spearman | Leave-one-out exact | Within one label |
-|---|---|---|---|
-| Final weights | **0.67** | **6/10** | 9/10 |
-| All 17 factors scored | 0.56 | 2/10 | 9/10 |
-| Always the most common label | – | 4/10 | 8/10 |
-| Second reviewer's own label (LLM, nothing fitted) | 0.32 | 4/10 | 7/10 |
+| | Spearman | In-sample exact | Leave-one-out exact | Within one label |
+|---|---|---|---|---|
+| Final (step 13) | **0.73** | 8/10 | **6/10** | **10/10** |
+| Before step 13 | 0.67 | – | 6/10 | 9/10 |
+| Weights and cut-points both fitted (nested leave-one-out) | – | – | 3/10 | 10/10 |
+| Always the most common label | – | – | 4/10 | 8/10 |
+| Second reviewer's own label (LLM, nothing fitted) | 0.32 | – | 4/10 | 7/10 |
 
-The "final weights" row is optimistic: the four factors set to context only were chosen by looking at these same 10
-classes. A fresh recording is the real test. Reproduce: `scripts/run_eval.py`, then `scripts/rank_factors.py`.
+The final row is optimistic: the weights and the standards rule were chosen while looking at these same 10 classes.
+A fresh recording is the real test. Reproduce: `scripts/run_eval.py`, then `scripts/compare_report.py`.
+
+## Step 13: talk time, basic standards, calibration (2026-12-04)
+
+Mohan tested the Good class of teacher B435 and got Poor (42.0). Its transcript was complete and the facts were
+extracted correctly, so the fault was in the scoring. `scripts/compare_report.py` prints, for every class, the
+extracted facts, each factor's score, weight and points, and for a miss, the factors where it falls furthest below
+classes with the right label.
+
+**1. Rates per minute of speech, not of clock time.** The B435 Good class is quiet: children solve puzzles in silence.
+Exchanges, checks for understanding, warmth and the longest stretch without a child speaking were all divided by
+clock minutes, so silent puzzle time counted against the teacher. They now use talk time, the union of caption spans
+(`ClassContext.talk_minutes`). This lifted the quiet classes without moving the busy ones.
+
+**2. Basic standards on the label.** The reviewers' notes for the four Poor classes are about basics: no 8x8
+background, camera or face problems, technical trouble, no proper opening. The Good and Excellent notes never are.
+So four factors are also standards (`standards:` in `factors.yaml`, minimum score 2 of 4): a class that fails one is
+rated Average at best; a class that passes all four is rated Average at least. Without a recording the video
+standards are not assessed, so there is no floor, only the cap. The report says when a standard changed the label.
+
+**3. Weights: left as they were.** `scripts/calibrate.py` searches weights in steps of 5 and refits the cut-points,
+and measures it honestly by nested leave-one-out (weights and cut-points refitted for every held-out class). Fitted
+weights reached 3/10 exact held out, worse than the 6/10 of the current weights (itself optimistic, since those
+weights were chosen while seeing all ten): ten classes are too few to fit 17
+weights. `scripts/what_if.py` tried the single changes the B435 miss suggests (homework 10 to 5, the LLM opening 10
+to 0). Both raised Spearman and lowered leave-one-out, so neither was taken. Only the cut-points were refitted:
+53.0, 56.7, 61.2.
+
+**Result per class** (in-sample; leave-one-out in COMPARISON.md):
+
+| Class | Expected | Before | Now | Score |
+|---|---|---|---|---|
+| good_B435 | Good | Poor (42.0) | Average | 45.9 |
+| good_B552 | Good | Excellent | Excellent | 73.5 |
+
+The other eight labelled classes all get their label in-sample.
+
+**Still wrong, and why.**
+- good_B435 is one label low. It passes the standards, so it is no longer Poor. It loses points on homework (none
+  found in the transcript), the LLM opening check (scored 0 while the rule-based introduction gives 3 of 4), and the
+  conclusion. The teacher rarely names children, so individual attention barely shows in the transcript.
+- good_B552 is one label high. It scores well on every transcript factor; whatever made reviewers rate it Good rather
+  than Excellent is not in the transcript or the frames we check.
+
+**Processing view.** The UI now shows a live panel from the moment a file is uploaded: each stage (reading the
+transcript, finding roles, masking names, the privacy check, then "Factor i of n" with what it checks, the LLM
+windows, combining, the second reviewer), a progress bar and the elapsed time. A second upload waits and says so.
 
 ## Steps 10–12: children's share of talk, LLM factors, second reviewer, factor ranking (2026-12-04)
 
@@ -72,7 +120,10 @@ misses: good_B435 scores 42.0 (Poor), good_B552 scores 73.5 (Excellent), excelle
 everything Average: 8 of the 12 classes, including both Excellent ones. It is kept for what it writes (which evidence
 looks thin, and concrete improvements), not for its label.
 
-**Unlabelled demos.** demo_english scores 60.8 (Good). demo_malayalam scores 35.6 (Poor). That second class is
+**Unlabelled demos.** demo_english sits on the Average/Good cut-point (59.5). It scored 60.8 (Good) in the
+evaluation run and 59.2 (Average) in a fresh run through the deployed API, which has no answer cache: the local
+LLM's answers vary a little between runs even at temperature 0, which moves the score by 1–2 points. The report
+flags such a class as close to a label boundary. demo_malayalam scores 35.6 (Poor). That second class is
 partly in Malayalam, and every transcript rule and the LLM prompts are English. Its score says the tool
 could not read the class, not that the class was poor.
 

@@ -29,6 +29,7 @@ SPECIFIC = re.compile(
 @register("homework")
 class Homework(Factor):
     title = "Homework set at the end"
+    about = "looks for homework being set near the end, made concrete, and acknowledged"
     defaults = {"end_window_min": 12, "ack_window_s": 30}
 
     def run(self, ctx: ClassContext) -> FactorResult:

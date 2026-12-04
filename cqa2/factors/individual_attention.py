@@ -28,6 +28,7 @@ def gini(values: list[int]) -> float:
 @register("individual_attention")
 class IndividualAttention(Factor):
     title = "Individual attention: children called by name"
+    about = "finds the teacher calling a child by name and that child answering"
     defaults = {"reply_window_s": 20, "target_exchanges_per_10min": 3.0, "active_child_turns": 3,
                 "min_children": 2, "min_minutes": 10, "max_examples": 6}
 
@@ -70,7 +71,7 @@ class IndividualAttention(Factor):
         n = len(kids)
         named_replied = [k for k in kids if replied[k]]
         never_named = [k for k in kids if not addressed[k]]
-        per10 = len(exchanges) / minutes * 10
+        per10 = len(exchanges) / max(1.0, ctx.talk_minutes()) * 10   # per 10 min of talk, not of clock
         g = gini([child_turns[k] for k in kids])
         active = [k for k in kids if child_turns[k] >= p["active_child_turns"]]
         parts = {

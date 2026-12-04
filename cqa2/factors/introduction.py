@@ -38,6 +38,7 @@ NAMED = re.compile(r"\bStudent_\d{2}\b")
 @register("introduction")
 class Introduction(Factor):
     title = "Introduction and rapport at the start"
+    about = "checks the opening minutes for a greeting, asking how children are, and the topic"
     defaults = {"window_min": 6, "topic_window_min": 10, "max_start_min": 8, "target_child_turns": 4}
 
     def run(self, ctx: ClassContext) -> FactorResult:

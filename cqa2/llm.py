@@ -48,7 +48,7 @@ def model_name() -> str:
     b = backend()
     if b == "groq":
         return os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b"
-    return os.environ.get("OLLAMA_MODEL") or "qwen3:8b"
+    return os.environ.get("OLLAMA_MODEL") or "qwen3.5:9b"
 
 
 def available() -> bool:

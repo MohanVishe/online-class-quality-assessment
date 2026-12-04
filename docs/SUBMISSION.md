@@ -9,14 +9,13 @@ wrong move. Code checks every LLM quote against the transcript and does the scor
 `Teacher_01` and `Student_NN` before any analysis, and nothing leaves the machine. A recording without a transcript
 is transcribed locally with faster-whisper.
 
-**What worked.** On the 10 labelled classes the class score ranks with the labels at Spearman 0.67. Leave-one-out
-gets 6 of 10 labels exact, against a 4 of 10 baseline, and 9 of 10 within one label. The opening, checks for
+**What worked.** On the 10 labelled classes the class score ranks with the labels at Spearman 0.73. Leave-one-out
+gets 6 of 10 labels exact, against a 4 of 10 baseline, and 10 of 10 within one label. The opening, checks for
 understanding and the background carry most of the signal. The video factors match notes such as "no background".
 
 **What failed.** Counting children called by name pointed the wrong way. Praise counts, lighting and an LLM tone
-rating showed no signal. They stay in the report as context with weight 0. An LLM second reviewer, which gives its own label, rated
-almost every class Average. Groq's free quota ran out partway through an evaluation, which settled the choice of a
-local model.
+rating showed no signal; they stay as context with weight 0. An LLM second reviewer giving its own label rated
+almost every class Average. Groq's free quota ran out mid-evaluation, which settled the choice of a local model.
 
 **Limitations.** Ten classes are too few: the weights were chosen while looking at them, so the figures are
 optimistic. The rules and prompts are English, so a class mostly in another language scores low. Each class takes

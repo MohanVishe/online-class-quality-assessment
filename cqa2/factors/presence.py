@@ -45,6 +45,7 @@ class _Video(Factor):
 @register("background")
 class Background(_Video):
     title = "Appropriate 8x8 background"
+    about = "checks video frames for the branded background behind the teacher"
     defaults = {**_Video.defaults, "full_share": 0.8, "min_votes": 10}
 
     def run(self, ctx: ClassContext) -> FactorResult:
@@ -74,6 +75,7 @@ class Background(_Video):
 @register("camera_face")
 class CameraFace(_Video):
     title = "Teacher camera on, face visible"
+    about = "checks video frames for camera-off cards and a visible face"
     defaults = {**_Video.defaults, "off_tolerance": 0.25, "face_full": 0.8}
 
     def run(self, ctx: ClassContext) -> FactorResult:
@@ -106,6 +108,7 @@ class CameraFace(_Video):
 @register("lighting")
 class Lighting(_Video):
     title = "Proper lighting"
+    about = "measures how bright the teacher's face is in the video frames"
     defaults = {**_Video.defaults, "steps": [40, 55, 70, 85]}   # median face brightness (0-255) for 1..4
 
     def run(self, ctx: ClassContext) -> FactorResult:

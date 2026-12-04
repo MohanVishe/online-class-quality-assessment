@@ -39,6 +39,7 @@ HARSH = re.compile(
 @register("voice_energy")
 class VoiceEnergy(Factor):
     title = "Energetic, expressive voice"
+    about = "measures the teacher's speaking pace and pitch variation from the audio"
     needs = "audio"
     defaults = {"pace_wpm": [135, 170], "pitch_sd_st": [3.6, 4.4], "min_talk_min": 5}
 
@@ -93,6 +94,7 @@ class VoiceEnergy(Factor):
 @register("warmth")
 class Warmth(Factor):
     title = "Pleasant, encouraging interaction"
+    about = "counts praise and encouragement per 10 minutes of talk, and harsh remarks"
     defaults = {"praise_per_10min_full": 6.0, "min_minutes": 10, "max_examples": 2}
 
     def run(self, ctx: ClassContext) -> FactorResult:
@@ -104,7 +106,7 @@ class Warmth(Factor):
         praise = [t for t in t_turns if PRAISE.search(t.text)]
         enc = [t for t in t_turns if ENCOURAGE.search(t.text)]
         harsh = [t for t in t_turns if HARSH.search(t.text)]
-        rate = len(praise) / span * 10
+        rate = len(praise) / max(1.0, ctx.talk_minutes(t_turns[0].start, t_turns[-1].end)) * 10
         score = 3.2 * min(1.0, rate / p["praise_per_10min_full"]) + (0.8 if enc else 0.0) - min(2.0, 0.5 * len(harsh))
         score = max(0.0, score)
         ev = []

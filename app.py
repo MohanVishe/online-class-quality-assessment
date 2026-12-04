@@ -8,6 +8,8 @@ import json
 import queue
 import tempfile
 import threading
+import time
+from html import escape
 from pathlib import Path
 
 import gradio as gr
@@ -30,7 +32,42 @@ def factor_table() -> list[list]:
     return [[k, "on" if v.get("enabled", True) else "off", v.get("weight", 1)] for k, v in cfg["factors"].items()]
 
 
+STATUS_CSS = """<style>
+.ocqa-status{font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;border:1px solid rgba(127,127,127,.25);
+ border-radius:12px;padding:16px 20px;margin-bottom:12px}
+.ocqa-status .hd{display:flex;justify-content:space-between;font-weight:500;margin-bottom:8px}
+.ocqa-status .clock{font-family:ui-monospace,Menlo,Consolas,monospace;opacity:.7}
+.ocqa-status ol{list-style:none;margin:0;padding:0}
+.ocqa-status li{display:grid;grid-template-columns:56px 1fr;gap:8px;padding:2px 0;opacity:.6}
+.ocqa-status li.now{opacity:1;font-weight:500}
+.ocqa-status li .t{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding-top:2px}
+.ocqa-status .bar{height:4px;border-radius:2px;background:rgba(127,127,127,.2);margin:8px 0 12px;overflow:hidden}
+.ocqa-status .bar b{display:block;height:100%;background:#2f6b4f;transition:width .3s ease}
+</style>"""
+
+
+def status_html(steps: list[tuple[float, str]], elapsed: float, state: str, share: float | None = None) -> str:
+    """The live panel: what is running now, and every step so far with the time it started."""
+    head = {"running": "Assessing the class", "done": "Done", "error": "Stopped"}[state]
+    rows = "".join(
+        f'<li class="{"now" if state == "running" and i == len(steps) - 1 else ""}"><span class="t">'
+        f'{int(t) // 60:02d}:{int(t) % 60:02d}</span><span>{escape(m)}</span></li>' for i, (t, m) in enumerate(steps))
+    bar = f'<div class="bar"><b style="width:{100 * share:.0f}%"></b></div>' if share is not None else ""
+    return (f'{STATUS_CSS}<div class="ocqa-status"><div class="hd"><span>{head}</span><span class="clock">'
+            f"{int(elapsed) // 60:02d}:{int(elapsed) % 60:02d}</span></div>{bar}<ol>{rows}</ol></div>")
+
+
+def _share(steps: list[tuple[float, str]]) -> float | None:
+    """Progress through the factors, read from the "Factor i of n" steps; None before they start."""
+    for _, m in reversed(steps):
+        if m.startswith("Factor ") and " of " in m:
+            i, n = m[7:].split(":")[0].split(" of ")
+            return int(i) / int(n)
+    return None
+
+
 def _work(vtt_file, video_file, log) -> dict:
+    log("Waiting for the previous class to finish" if RUN_LOCK.locked() else "Starting")
     with RUN_LOCK:
         return _assess(vtt_file, video_file, log)
 
@@ -39,7 +76,6 @@ def _assess(vtt_file, video_file, log) -> dict:
     if vtt_file:
         text = Path(vtt_file).read_text(encoding="utf-8", errors="ignore")
         secs = media.duration_s(video_file) if video_file else None
-        log("Reading the Zoom transcript")
         return pipeline.assess(text, secs, recording=video_file or None, log=log)
     return pipeline.assess_recording(video_file, log=log)
 
@@ -64,11 +100,22 @@ def run(vtt_file, video_file):
             q.put(None)
 
     threading.Thread(target=worker, daemon=True).start()
-    lines: list[str] = []
-    while (msg := q.get()) is not None:
-        lines.append(f"- {msg}")
-        yield gr.update(), "\n".join(lines), None, None
+    t0 = time.monotonic()
+    steps: list[tuple[float, str]] = []
+    yield status_html([(0, "Upload received; processing starts")], 0, "running"), gr.update(), gr.update(), None, None
+    while True:
+        try:
+            msg = q.get(timeout=1)
+        except queue.Empty:            # nothing new: tick the clock so the page shows it is still working
+            yield status_html(steps, time.monotonic() - t0, "running", _share(steps)), *(gr.update(),) * 4
+            continue
+        if msg is None:
+            break
+        steps.append((time.monotonic() - t0, msg))
+        yield status_html(steps, time.monotonic() - t0, "running", _share(steps)), *(gr.update(),) * 4
     if "err" in box:
+        steps.append((time.monotonic() - t0, box["err"]))
+        yield status_html(steps, time.monotonic() - t0, "error"), *(gr.update(),) * 4
         raise gr.Error(box["err"])
     res = box["res"]
     out = Path(tempfile.mkdtemp()) / "assessment.json"
@@ -78,7 +125,9 @@ def run(vtt_file, video_file):
     md_file.write_text(md, encoding="utf-8")
     html_file = out.with_suffix(".html")
     html_file.write_text(report_html.page(res), encoding="utf-8")
-    yield report_html.render_html(res), md, res, [str(html_file), str(md_file), str(out)]
+    steps.append((time.monotonic() - t0, f"Report ready: {res['overall']['label']}"))
+    yield (status_html(steps, time.monotonic() - t0, "done", 1.0), report_html.render_html(res), md, res,
+           [str(html_file), str(md_file), str(out)])
 
 
 with gr.Blocks(title="Online class quality assessment", delete_cache=(1800, 3600)) as demo:
@@ -92,6 +141,7 @@ with gr.Blocks(title="Online class quality assessment", delete_cache=(1800, 3600
             gr.Dataframe(factor_table(), headers=["factor", "status", "weight"], label="Factors (factors.yaml)",
                          interactive=False)
         with gr.Column(scale=2):
+            status = gr.HTML()
             with gr.Tab("Report"):
                 rep = gr.HTML()
             with gr.Tab("Plain text"):
@@ -99,7 +149,7 @@ with gr.Blocks(title="Online class quality assessment", delete_cache=(1800, 3600
             with gr.Tab("Measurements"):
                 meas = gr.JSON()
             dl = gr.File(label="Download report", file_count="multiple")
-    btn.click(run, [vtt, vid], [rep, out, meas, dl])
+    btn.click(run, [vtt, vid], [status, rep, out, meas, dl])
 
 if __name__ == "__main__":
     demo.queue(default_concurrency_limit=1, max_size=8).launch(
