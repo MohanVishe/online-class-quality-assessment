@@ -28,8 +28,16 @@ The classes are of children. The recordings and transcripts are confidential.
 
 ## Known limits
 
-- Names outside the roster are found by spaCy's small English model (PERSON entities) and by a rare-word rule. A
-  name both of them miss, such as one spoken in lower case or not recognised by the model, is not masked.
+- Names outside the roster are found by three rules:
+  - spaCy's small English model (PERSON entities);
+  - a rare-word rule;
+  - a capitalisation rule. A word written capitalised mid-sentence (or before a comma or "?" at a sentence start)
+    that never appears in lower case in the same transcript is masked if it is not a common English word
+    (zipf < 4.0). This was added on 2026-12-04, after a common first name, neither rare nor recognised by spaCy,
+    was found unmasked in a masked transcript.
+
+  A name all three miss is not masked. That covers names that are also common words, such as "Mark", unless spaCy
+  catches them, and names written in lower case.
 - spaCy sometimes tags chess words or Malayalam words as names. They are masked too, which costs readability, not
   privacy.
 - Two-letter names are not matched against the roster.

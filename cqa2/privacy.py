@@ -72,6 +72,29 @@ def person_tokens(texts: list[str]) -> set[str]:
     return out
 
 
+WORD_CASE = re.compile(r"[A-Za-z]{3,}")
+
+
+def capitalised_names(texts: list[str], max_zipf: float = 4.0) -> set[str]:
+    """Words that look like names in this transcript: written capitalised mid-sentence (or opening a sentence right
+    before a comma or "?", as in "Name, are you there?") and never written in lower case anywhere in it. Catches
+    names that are common enough to pass the rarity test, e.g. many Indian and Western first names (zipf 2.9-3.3).
+    Masking a non-name by mistake only costs readability, never privacy."""
+    lower_seen, cands = set(), set()
+    for s in texts:
+        lower_seen |= {w for w in WORD_CASE.findall(s) if w.islower()}
+        for m in re.finditer(r"[A-Za-z]+(?:['’][A-Za-z]+)?", s):
+            w = re.sub(r"['’]s$", "", m.group(0))
+            if len(w) < 3 or not w.isalpha() or not w[0].isupper() or not w[1:].islower():   # skips "Isn't"
+                continue
+            before = s[:m.start()].rstrip()
+            sentence_start = not before or before[-1] in ".!?…"
+            after = s[m.end():m.end() + 1]
+            if not sentence_start or after in (",", "?"):
+                cands.add(w.lower())
+    return {w for w in cands - lower_seen if w not in CHESS and w not in GENERIC and _zipf(w) < max_zipf}
+
+
 @lru_cache(maxsize=50_000)
 def _zipf(w: str) -> float:
     return zipf_frequency(w, "en")
@@ -172,6 +195,8 @@ def mask(cues: list[Cue], teacher: str, kids: list[str], media: list[str] = ()) 
     mk = Masker(teacher, kids, media)
     mk.learn_self_named([c.text for c in cues])
     mk.extra |= person_tokens([c.text for c in cues]) - set(mk.token_alias)
+    mk.extra |= {w for w in capitalised_names([c.text for c in cues])   # a roster variant keeps its own pseudonym
+                 if w not in mk.token_alias and not any(fuzz.ratio(w, r) >= FUZZY for r in mk.token_alias)}
     for c in cues:             # first pass learns every name slot, so a later lower-case mention is masked too
         mk.text(c.text)
     mk.counts = dict.fromkeys(mk.counts, 0)

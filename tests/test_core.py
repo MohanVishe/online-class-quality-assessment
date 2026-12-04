@@ -110,7 +110,17 @@ def test_individual_attention_insufficient_when_too_few_children():
     rows = [(i * 60, TEACHER, "Look at this position.") for i in range(30)] + [(65, KIDS[0], "ok")]
     res = pipeline.assess(vtt(sorted(rows)))
     assert res["factors"][0]["status"] == "insufficient_evidence"
-    assert res["overall"]["assessed"] == len(res["factors"]) - 1   # left out, not scored as zero
+    assessed = sum(f["status"] == "assessed" for f in res["factors"])
+    assert res["overall"]["assessed"] == assessed   # left out, not scored as zero
+
+
+def test_common_first_name_masked_when_capitalised_mid_sentence():
+    from cqa2.privacy import capitalised_names
+    texts = ["So, Yvonne, are you there?", "Isn't it a fork? Okay, Queen takes.", "Good, Yvonne."]
+    assert capitalised_names(texts) == {"yvonne"}
+    rows = [(i * 30, TEACHER, f"Good move {i}. Tell me the next move?") for i in range(40)]
+    rows += [(5, TEACHER, "So, Yvonne, are you there?"), (8, KIDS[0], "yes"), (9, KIDS[1], "ok")]
+    assert "Yvonne" not in str(pipeline.assess(vtt(sorted(rows))))
 
 
 def test_scoring_renormalises_over_assessed_factors():
