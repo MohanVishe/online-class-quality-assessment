@@ -7,11 +7,82 @@ are not in this repo.
 Leave-one-out refits only the label cut-points on the other nine classes. The factor's thresholds were set while
 looking at all ten, so the exact-label figure is optimistic. Spearman does not depend on cut-points.
 
+## Current result (2026-12-04)
+
+17 factors run, 13 of them scored. Local LLM: Qwen3.5 9B.
+
+| | Spearman | Leave-one-out exact | Within one label |
+|---|---|---|---|
+| Final weights | **0.67** | **6/10** | 9/10 |
+| All 17 factors scored | 0.56 | 2/10 | 9/10 |
+| Always the most common label | – | 4/10 | 8/10 |
+| Second reviewer's own label (LLM, nothing fitted) | 0.32 | 4/10 | 7/10 |
+
+The "final weights" row is optimistic: the four factors set to context only were chosen by looking at these same 10
+classes. A fresh recording is the real test. Reproduce: `scripts/run_eval.py`, then `scripts/rank_factors.py`.
+
+## Steps 10–12: children's share of talk, LLM factors, second reviewer, factor ranking (2026-12-04)
+
+**New factors.**
+- Children's share of talk: the children's share of all words, and the longest stretch with no child speaking.
+- Four LLM factors (local Qwen3.5 9B, temperature 0): opening, closing, tone, and the response to wrong answers.
+  Each asks one narrow question about one part of the masked transcript. Every quote it gives is looked up in the
+  transcript, and a rating without a found quote is dropped.
+- A second reviewer: the same model reads all factor results and evidence, marks thin evidence and gives its own
+  label. It never changes the score.
+
+The full evaluation took about 4 minutes per class on the 8 GB GPU, almost all of it the LLM. All 12 reports
+passed the leak scan.
+
+**Each factor alone, and with it removed** (`scripts/rank_factors.py`, all factors scored). "Removed" is the
+Spearman of the class score without that factor. Above 0.56 means the factor was pulling the score the wrong way.
+
+| Factor | Alone | Removed | Decision |
+|---|---|---|---|
+| Introduction and rapport | 0.74 | 0.42 | keep, weight 15 |
+| Checks for understanding | 0.58 | 0.53 | keep, 20 |
+| Background | 0.57 | 0.56 | keep, 5 |
+| Closing quality (LLM) | 0.47 | 0.52 | keep, 10 |
+| Homework | 0.45 | 0.57 | keep, 10 |
+| Technical readiness | 0.45 | 0.52 | keep, 5 |
+| Voice energy | 0.42 | 0.59 | keep, 10 |
+| Opening quality (LLM) | 0.41 | 0.56 | keep, 10 |
+| Children's share of talk | 0.39 | 0.56 | keep, 10 |
+| Responds to wrong answers (LLM) | 0.35 | 0.59 | keep, 15 |
+| Conclusion | 0.32 | 0.64 | keep, 15 |
+| Camera on, face visible | 0.28 | 0.52 | keep, 10 |
+| New joiners | 1 class | – | keep, 10: assessed only when a new child appears |
+| Lighting | 0.01 | 0.59 | **context only** (weight 0) |
+| Pleasant tone (LLM) | 0.00 | 0.56 | **context only** |
+| Warmth (praise counts) | −0.08 | 0.58 | **context only** |
+| Individual attention | **−0.32** | **0.63** | **context only** |
+
+Only factors with no signal, or the wrong sign, on their own were set to context only. They still appear in the
+report with their evidence. Re-weighting the rest to the drop-one column would fit noise: one class moves Spearman
+by about 0.1.
+
+**Why individual attention points the wrong way.** The Poor classes include two "quality issue" classes. Their
+problems are the camera, the background and the sound, and their teachers still call children by name often
+(3.8 and 3.7 of 4). Counting named exchanges does not see whether the attention was good.
+
+**Cut-points**, fitted on all 10 with the final weights: [49.5, 59.5, 67.0]. In sample, 7 of 10 are exact. The
+misses: good_B435 scores 42.0 (Poor), good_B552 scores 73.5 (Excellent), excellent_B491 scores 64.9 (Good).
+
+**The second reviewer** got 4 of 10 labels exact, the same as the most-common-label baseline. It rates almost
+everything Average: 8 of the 12 classes, including both Excellent ones. It is kept for what it writes (which evidence
+looks thin, and concrete improvements), not for its label.
+
+**Unlabelled demos.** demo_english scores 60.8 (Good). demo_malayalam scores 35.6 (Poor). That second class is
+partly in Malayalam, and every transcript rule and the LLM prompts are English. Its score says the tool
+could not read the class, not that the class was poor.
+
+**Choosing the local model**: see [APPROACH.md](APPROACH.md#choosing-the-local-model).
+
 ## Steps 7–9: video, voice, warmth, technical readiness (2026-12-04)
 
 These factors need the recording. Each recording is measured once, locally on the CPU:
-- frames about every 20 s, with OpenCV;
-- a pitch track, with Praat;
+- frames about every 20 s, with OpenCV
+- a pitch track, with Praat
 - a loudness track.
 
 This takes 15–60 s per class. Only numbers are cached: no images, no audio. A frame taken while the teacher speaks
@@ -53,12 +124,12 @@ Fixes made after reading the evidence:
 - The background is judged only when there are at least 10 frames of the teacher.
 
 Alone, on 10 classes:
-- background 0.57;
-- understanding 0.58;
-- technical 0.45;
-- voice energy 0.42;
-- camera / face 0.28;
-- lighting 0.01;
+- background 0.57
+- understanding 0.58
+- technical 0.45
+- voice energy 0.42
+- camera / face 0.28
+- lighting 0.01
 - warmth −0.08.
 
 **All twelve factors:** Spearman **0.58**; leave-one-out exact 3/10 and within one 8/10. The baselines are 4/10
@@ -72,8 +143,8 @@ and 8/10.
 ## Step 6: + checks for understanding (2026-12-04)
 
 Rated critical in the framework. The factor counts three kinds of teacher moves per 10 minutes:
-- asking the whole class to respond: "everyone, tell me", answers in the chat, a show of hands;
-- asking for reasoning: "why…?", "how did you…?", "what if…?";
+- asking the whole class to respond: "everyone, tell me", answers in the chat, a show of hands
+- asking for reasoning: "why…?", "how did you…?", "what if…?"
 - following up an answer: "are you sure?", "look again".
 
 A bare "Understood?" is counted and shown but earns nothing.
@@ -130,9 +201,9 @@ goodbye (0.75).
 | Class | Gold | Conclusion (0–4) | What the evidence shows |
 |---|---|---|---|
 | good_B552 | Good | 3.25 | "So, what did we learn today?", next class, goodbye |
-| average_B435 | Average | 2.25 | doubts, next class, goodbye; no recap |
+| average_B435 | Average | 2.25 | doubts, next class, goodbye. No recap |
 | excellent_B472, excellent_B491, good_B435, weak_B482 | mixed | 1.5 | next class and goodbye only |
-| weak_B558 | Poor | 1.5 | asks for questions, next class, no goodbye; reviewer: "need better conclusion" |
+| weak_B558 | Poor | 1.5 | asks for questions, next class, no goodbye. Reviewer: "need better conclusion" |
 | average_B516, quality-issue_B392 | mixed | 0.75 | goodbye only |
 | quality-issue_B441 | Poor | not assessed | transcript misses the end |
 
@@ -196,7 +267,7 @@ report in 52 s.
 segments are shorter than Zoom's captions, so the "long captions" rule for video voices missed it, and the narrator
 was taken for the teacher. Video voices are now also recognised by a large share of words, 8+ words per segment
 and almost no questions:
-- teachers ask 3–7 questions per 100 words;
+- teachers ask 3–7 questions per 100 words
 - the narrator asked 0.1.
 
 The agreement figure stays low for a different reason. Zoom credits the shared video's audio to the teacher's own
@@ -233,8 +304,8 @@ factors: homework and conclusion) carry over much better.
 
 **What the introduction factor gets right.** The three classes whose notes say the teacher went straight in
 without rapport score lowest:
-- weak_B482: 1.0;
-- quality-issue_B441: 1.5;
+- weak_B482: 1.0
+- quality-issue_B441: 1.5
 - quality-issue_B392: 1.5.
 
 **What it misses.** weak_B558 scores 2.25. Its opening has a greeting, "How are you?" and children answering. The
@@ -258,7 +329,7 @@ It now counts only children of the class (`Student_NN`). Linked slots have alrea
 
 **The step 1 statement does not hold.** In step 1, factor 1 seemed to put the six Average, Good and Excellent
 classes in order. That depended on masking details. With the current masking:
-- average_B435 has all 3 of its children called by name (3.17);
+- average_B435 has all 3 of its children called by name (3.17)
 - good_B435 has 2 of 6 (1.70).
 
 The measurement is right: the evidence quotes are real exchanges. But this behaviour does not separate the labels
@@ -266,9 +337,9 @@ on this data. The reviewer notes mention it for classes at every level.
 
 **The combined label is still unreliable.** Individual attention rates the Poor classes high, as their reviewer notes
 predict (see step 1). The next factors target what made those classes Poor:
-- conclusion;
-- homework;
-- time for new joiners;
+- conclusion
+- homework
+- time for new joiners
 - camera and background.
 
 ## Step 1: individual attention only (2026-12-04, superseded)
@@ -307,10 +378,10 @@ longer hold. Kept as a record._
   - weak_B482: "ask questions individually".
   - quality-issue_B392: "interaction was there".
   - What made them Poor is something else:
-    - rapport and the introduction;
-    - a conclusion;
-    - time for new joiners;
-    - energy;
+    - rapport and the introduction
+    - a conclusion
+    - time for new joiners
+    - energy
     - background, face and camera.
   - The next factors cover exactly those.
 - So one factor cannot grade a class. Each factor is judged on whether it measures its own behaviour correctly

@@ -2,15 +2,16 @@
 
 Rates a recorded online class for children **Poor, Average, Good or Excellent**. Every rating comes with
 timestamped, name-masked quotes from the class. It runs on your own machine: the transcript is parsed and masked
-locally, and nothing is sent anywhere.
+locally, and the LLM factors use a local model through Ollama. A cloud model (Groq) is used only if you switch it
+on, and then it receives masked text that has passed an outbound name check.
 
 It was built for live online chess classes recorded on Zoom. Input:
 - the recording (`.mp4`) alone, or
 - Zoom's automatic transcript (`.vtt`), with or without the recording.
 
 With a transcript, Zoom's speaker names tell who is who. With only a recording:
-- speech is transcribed locally with faster-whisper (`large-v3-turbo` on an NVIDIA GPU, `small` on CPU);
-- voices are told apart by their sound, with CAM++ speaker embeddings via sherpa-onnx;
+- speech is transcribed locally with faster-whisper (`large-v3-turbo` on an NVIDIA GPU, `small` on CPU)
+- voices are told apart by their sound, with CAM++ speaker embeddings via sherpa-onnx
 - the result then goes through exactly the same steps as a Zoom transcript.
 
 ## How it works
@@ -39,26 +40,50 @@ Zoom .vtt ─► parse captions ─► who is who ─► mask names ─► leak 
   - A factor without enough evidence is marked "not assessed". It is never counted as a failure.
   - Factors are added one at a time. See [docs/APPROACH.md](docs/APPROACH.md).
 
-## Factors so far
+## Factors
+
+Factors marked *context* have weight 0: they appear in the report with their evidence but do not move the score,
+because on the labelled classes they showed no signal or pointed the wrong way ([EVALUATION.md](docs/EVALUATION.md)).
 
 | Factor | What it measures | Input |
 |---|---|---|
-| Individual attention | Children called by name who answered; named exchanges per 10 min; how evenly turns are spread (Gini); children never called on | transcript |
-| Introduction and rapport | In the opening minutes: greeting, asking how the children are, introductions, children named and answering, topic stated; flags going straight into revision | transcript |
-| Homework | Homework set, made concrete, near the end, children respond; checking old homework does not count | transcript |
+| Individual attention *(context)* | Children called by name who answered. Named exchanges per 10 min. How evenly turns are spread (Gini). Children never called on | transcript |
+| Introduction and rapport | In the opening minutes: greeting, asking how the children are, introductions, children named and answering, topic stated. Flags going straight into revision | transcript |
+| Homework | Homework set, made concrete, near the end, children respond. Checking old homework does not count | transcript |
 | Conclusion | In the last minutes: recap, asking for doubts, the next class, goodbye | transcript |
 | New joiners | When a new child is mentioned: invited to introduce themselves, or only asked a quick question | transcript |
-| Checks for understanding | Whole-class responses, reasoning prompts ("why?", "what if?"), follow-ups ("are you sure?") per 10 min; a bare "understood?" earns nothing | transcript |
-| Warmth | Praise and encouragement per 10 min, kind handling of mistakes, harsh remarks | transcript |
-| Technical readiness | Moments where sound, video, screen or connection problems are raised; silences over a minute | transcript (+ audio) |
+| Checks for understanding | Whole-class responses, reasoning prompts ("why?", "what if?"), follow-ups ("are you sure?") per 10 min. A bare "understood?" earns nothing | transcript |
+| Warmth *(context)* | Praise and encouragement per 10 min, kind handling of mistakes, harsh remarks | transcript |
+| Technical readiness | Moments where sound, video, screen or connection problems are raised. Silences over a minute | transcript (+ audio) |
 | Background | The academy's branded 8x8 backdrop behind the teacher | video frames |
 | Camera on, face visible | Camera-off cards and face detection while the teacher speaks | video frames |
-| Lighting | Median brightness of the teacher's face | video frames |
+| Lighting *(context)* | Median brightness of the teacher's face | video frames |
 | Voice energy | Pace (words per minute of teacher speech) and pitch variation of the teacher's voice | audio |
+| Children's share of talk | Children's share of all words. The longest stretch with no child speaking | transcript |
+| Opening quality (LLM) | Greeting, rapport and engaging the children before teaching, in the first 8 minutes | transcript + LLM |
+| Closing quality (LLM) | Recap, checking learning, next steps and a warm goodbye, in the last 8 minutes | transcript + LLM |
+| Pleasant, patient tone (LLM) *(context)* | Wording, praise and patience in three 5-minute samples across the class | transcript + LLM |
+| Responds to wrong answers (LLM) | When a child answers wrongly: does the teacher guide or explain, or just give the answer? | transcript + LLM |
 
 The video and voice factors need the recording. With a transcript alone they are "not assessed", and the other
 weights are renormalised. Frames are analysed with OpenCV and pitch with Praat (parselmouth), both locally on the
 CPU, and only numbers are kept. With fewer than 3 assessed factors, the label is shown as provisional.
+
+**How the LLM is used.** It never scores a class. Each LLM factor asks one narrow question about one part of the
+masked transcript and gets a 0–4 rating with quotes. Code then looks every quote up in the transcript, and a rating
+with no quote found there is dropped. Without an LLM these factors are "not assessed".
+
+**Second reviewer.** After scoring, an LLM reads every factor's result and evidence. It marks the factors whose
+evidence looks thin, and gives its own label, strengths and improvements. The report shows this next to the score,
+and it never changes the score.
+
+## Results
+
+On the 10 labelled classes, the class score ranks with the reviewers' labels at Spearman 0.67. Leave-one-out gets 6
+of 10 labels exact (always guessing the most common label gets 4) and 9 of 10 within one label. The weights were
+chosen while looking at these classes, so expect less on a new recording. Details:
+[docs/EVALUATION.md](docs/EVALUATION.md). Approach and limits in 300 words: [docs/SUBMISSION.md](docs/SUBMISSION.md).
+How AI assistants were used: [docs/AI-LOG.md](docs/AI-LOG.md).
 
 ## Run it
 
@@ -79,9 +104,41 @@ uv run pytest -q                                       # tests (synthetic transc
 
 Or open the folder in VS Code and choose **Reopen in Container**.
 
+For the LLM factors, run Ollama in Docker on a network the app can reach, and pull a model:
+
+```bash
+docker network create ocqa-net
+docker run -d --gpus all --name ollama --network ocqa-net -v ollama:/root/.ollama ollama/ollama
+docker exec ollama ollama pull qwen3.5:9b
+# then start the dev container with --network ocqa-net and set OLLAMA_BASE_URL=http://ollama:11434 in .env
+```
+
+Settings are environment variables, all listed in `.env.example`.
+
+## Deploy (API and web UI)
+
+`api.py` serves the API and the web UI from one process. `Dockerfile` builds the production image, and
+`docker-compose.yml` runs it next to the Ollama container. Only port 7870 on 127.0.0.1 is published.
+
+```bash
+docker compose -p ocqa up -d --build      # add --profile ollama on a machine without the ollama container
+curl -s http://127.0.0.1:7870/health
+curl -s -F transcript=@class.vtt -F recording=@class.mp4 "http://127.0.0.1:7870/assess?format=html" > report.html
+```
+
+| Endpoint | What |
+|---|---|
+| `GET /health` | Status, the LLM backend and model, the factors switched on |
+| `POST /assess` | Multipart `transcript` (.vtt) and/or `recording`. Returns JSON, or `?format=md` / `?format=html` |
+| `/` | The web UI: upload, read the report, download HTML, Markdown and JSON |
+| `/docs` | OpenAPI page |
+
+When `OCQA_API_TOKEN` is set, `/assess` needs `Authorization: Bearer <token>`. Set it before exposing the port
+beyond your own machine. The server processes one class at a time and deletes each upload when its run ends.
+
 `--gpus all` is needed only for fast speech-to-text on recordings without a transcript. Without a GPU, the app
 uses a smaller model on the CPU. The models are downloaded once, on first use:
-- Whisper, about 1.6 GB;
+- Whisper, about 1.6 GB
 - CAM++, about 30 MB.
 
 ## Add a factor
@@ -96,13 +153,16 @@ uses a smaller model on the CPU. The models are downloaded once, on first use:
 
 | Path | What |
 |---|---|
-| `app.py` | Gradio web app |
+| `app.py`, `api.py` | Gradio web app. FastAPI server that mounts it |
 | `cqa2/ingest.py` | VTT parsing, speaker turns, transcript coverage |
-| `cqa2/roles.py` | Teacher, children, video accounts; linking `Name_NN` to children |
+| `cqa2/roles.py` | Teacher, children, video accounts. Linking `Name_NN` to children |
 | `cqa2/privacy.py` | Masking and the leak scan |
 | `cqa2/factors/` | One file per factor, plus the shared interface in `base.py` |
-| `cqa2/scoring.py`, `report.py` | Weighted score and label; the Markdown report |
-| `scripts/` | Command-line assessment, evaluation, structure probes (counts only) |
+| `cqa2/llm.py` | Ollama and Groq calls, the outbound name check, quote verification |
+| `cqa2/review.py` | The second reviewer |
+| `cqa2/scoring.py`, `report.py`, `report_html.py` | Weighted score and label. The Markdown and HTML reports |
+| `scripts/` | Command-line assessment, evaluation (`run_eval.py`), factor ranking (`rank_factors.py`), local model benchmark (`bench_llm.py`) |
+| `Dockerfile`, `docker-compose.yml` | Production image and local deployment |
 | `docs/` | Approach, evaluation results, privacy |
 
 ## Data

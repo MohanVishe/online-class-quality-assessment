@@ -13,8 +13,8 @@ The classes are of children. The recordings and transcripts are confidential.
   - Factors, reports and the downloaded JSON see only `Teacher_01`, `Student_NN`, `Media_NN` and `Name_NN`.
   - The mapping from real name to pseudonym exists in memory only, for the length of one run.
 - **The leak scan.** Before a report is produced, it searches the masked text for every real name it saw:
-  - the speaker names;
-  - names people introduced themselves with;
+  - the speaker names
+  - names people introduced themselves with
   - rare capitalised words it masked.
 
   If it finds any, the run stops and no report is shown.
@@ -41,8 +41,8 @@ The classes are of children. The recordings and transcripts are confidential.
 ## Known limits
 
 - Names outside the roster are found by three rules:
-  - spaCy's small English model (PERSON entities);
-  - a rare-word rule;
+  - spaCy's small English model (PERSON entities)
+  - a rare-word rule
   - a capitalisation rule. A word written capitalised mid-sentence (or before a comma or "?" at a sentence start)
     that never appears in lower case in the same transcript is masked if it is not a common English word
     (zipf < 4.0). This was added on 2026-12-04, after a common first name, neither rare nor recognised by spaCy,
