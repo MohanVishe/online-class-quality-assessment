@@ -7,6 +7,27 @@ are not in this repo.
 Leave-one-out refits only the label cut-points on the other nine classes. The factor's thresholds were set while
 looking at all ten, so the exact-label figure is optimistic. Spearman does not depend on cut-points.
 
+## Step 3: + homework (2026-12-04)
+
+| Class | Gold | Homework (0–4) | Evidence | Reviewer note |
+|---|---|---|---|---|
+| average_B435 | Average | 0.0 | none set | "should give HWs" |
+| good_B435 | Good | 0.0 | none set | "should give HWs" |
+| average_B516 | Average | 3.0 | 14:47, set mid-class | gave homework |
+| good_B552 | Good | 4.0 | 45:05, at the end, children respond | gave homework |
+| excellent_B472 | Excellent | 3.25 | 47:02, at the end | gave homework |
+| excellent_B491 | Excellent | 0.0 | none set | — |
+| Poor classes (B482, B558, B392) | Poor | 0.0 | none set | — |
+| quality-issue_B441 | Poor | not assessed | transcript ends 5 min before the recording | — |
+
+- Homework alone: Spearman **0.45** on 9 classes. It agrees with every reviewer note that mentions homework.
+- Combined (three factors): Spearman 0.35. Exact / within one, leave-one-out: 2/10 and 5/10, still under the
+  baselines. Individual attention (−0.34) keeps pulling the Poor classes up; the next factors target them.
+- **Fix made after reading the evidence.** In average_B516, "I have given homework" (about earlier homework) was
+  counted as setting homework. Past-tense mentions now count as checking old homework, not setting new work.
+  The class still scores 3.0 for a real assignment at 14:47.
+- From the recording alone (no Zoom transcript), homework scores match within 0.5 in every class.
+
 ## Recordings without a transcript (2026-12-04)
 
 `scripts/eval_recording.py` runs each recording through the recording-only path and compares it with the same

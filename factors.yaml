@@ -28,3 +28,10 @@ factors:
       topic_window_min: 10    # the topic may be stated a little later, after a short revision
       max_start_min: 8        # teacher silent until later than this: the start was probably not recorded
       target_child_turns: 4   # children's turns in the opening that earn the full "children respond" part
+
+  homework:
+    enabled: true
+    weight: 10                # a delivery expectation, weighted below teaching behaviour (framework section 5)
+    params:
+      end_window_min: 12      # homework set within this many minutes of the teacher's last words counts as "at the end"
+      ack_window_s: 30        # a child answering within this many seconds counts as acknowledging it

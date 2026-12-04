@@ -1,0 +1,68 @@
+"""Factor tests on synthetic transcripts only."""
+from test_core import KIDS, TEACHER, vtt
+
+from cqa2 import pipeline
+from cqa2.factors.conclusion import Conclusion
+from cqa2.factors.homework import Homework
+from cqa2.factors.new_joiners import NewJoiners
+
+
+def ctx_for(rows, media_s=None):
+    return pipeline.build_context(vtt(sorted(rows)), media_s)[0]
+
+
+BODY = [(60 + i * 60, TEACHER, "Look at this position, white to play.") for i in range(25)] + \
+       [(65 + i * 60, KIDS[i % 3], "Knight to f3.") for i in range(25)]
+
+
+def test_homework_concrete_at_end():
+    rows = BODY + [(1600, TEACHER, "For homework, solve five puzzles on Lichess before next class."),
+                   (1605, KIDS[0], "Okay ma'am.")]
+    r = Homework().run(ctx_for(rows))
+    assert r.score == 4.0 and r.evidence[0].kind == "strength"
+
+
+def test_homework_missing_scores_zero():
+    r = Homework().run(ctx_for(BODY + [(1600, TEACHER, "Bye everyone.")]))
+    assert r.status == "assessed" and r.score == 0.0
+
+
+def test_checking_last_homework_is_not_setting_it():
+    rows = BODY + [(30, TEACHER, "Did you do your homework from last class?"), (1600, TEACHER, "Bye.")]
+    r = Homework().run(ctx_for(rows))
+    assert r.score == 0.0 and r.metrics["homework_checked_from_last_class"] == 1
+
+
+def test_past_tense_homework_is_not_setting_it():
+    rows = BODY + [(900, TEACHER, "I have given homework, even if you did not do it."),
+                   (1600, TEACHER, "Last time's homework was easy. Bye.")]
+    assert Homework().run(ctx_for(rows)).score == 0.0
+    rows = BODY + [(1600, TEACHER, "Today I am giving you homework: three puzzles.")]
+    assert Homework().run(ctx_for(rows)).score > 0
+
+
+def test_homework_not_assessed_when_transcript_misses_the_end():
+    r = Homework().run(ctx_for(BODY, media_s=3600))
+    assert r.status == "insufficient_evidence"
+
+
+def test_conclusion_full():
+    rows = BODY + [(1580, TEACHER, "So today we learned the knight fork. Any doubts?"),
+                   (1600, TEACHER, "In the next class we will see pins. Bye everyone, see you!")]
+    r = Conclusion().run(ctx_for(rows))
+    assert r.score == 4.0
+
+
+def test_conclusion_abrupt_end():
+    r = Conclusion().run(ctx_for(BODY))
+    assert r.score == 0.0 and any(e.kind == "concern" for e in r.evidence)
+
+
+def test_new_joiners_only_assessed_when_one_is_mentioned():
+    assert NewJoiners().run(ctx_for(BODY)).status == "insufficient_evidence"
+    rows = BODY + [(20, TEACHER, "We have a new student today. Can you introduce yourself?"),
+                   (25, KIDS[2], "My name is Zorvanth, I am in grade 4.")]
+    r = NewJoiners().run(ctx_for(rows))
+    assert r.score == 4.0
+    rows = BODY + [(20, TEACHER, "We have a new student today. Let's start the lesson.")]
+    assert NewJoiners().run(ctx_for(rows)).score == 0.0
