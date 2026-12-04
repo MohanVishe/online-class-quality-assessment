@@ -1,3 +1,3 @@
 """Importing this package registers every factor module in it."""
-from . import conclusion, homework, individual_attention, introduction  # noqa: F401
+from . import conclusion, homework, individual_attention, introduction, new_joiners  # noqa: F401
 from .base import REGISTRY, ClassContext, Evidence, Factor, FactorResult  # noqa: F401

@@ -66,3 +66,10 @@ def test_new_joiners_only_assessed_when_one_is_mentioned():
     assert r.score == 4.0
     rows = BODY + [(20, TEACHER, "We have a new student today. Let's start the lesson.")]
     assert NewJoiners().run(ctx_for(rows)).score == 0.0
+
+
+def test_new_joiner_check_in_and_late_arrival():
+    rows = BODY + [(20, TEACHER, "Are you new to the class? How old are you?"), (25, KIDS[2], "Ten.")]
+    assert NewJoiners().run(ctx_for(rows)).score == 1.5
+    rows = BODY + [(20, TEACHER, "Okay, Student_02 has joined. Let's start.")]
+    assert NewJoiners().run(ctx_for(rows)).status == "insufficient_evidence"

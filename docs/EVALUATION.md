@@ -7,6 +7,37 @@ are not in this repo.
 Leave-one-out refits only the label cut-points on the other nine classes. The factor's thresholds were set while
 looking at all ten, so the exact-label figure is optimistic. Spearman does not depend on cut-points.
 
+## Step 5: + new joiners, and a masking fix (2026-12-04)
+
+**New joiners.** The factor is assessed only when the teacher mentions a new child. In the 10 labelled classes
+that happens once:
+- In weak_B482 the teacher asks "are you new to the class?", then the child's name and age, and goes back to the
+  puzzle. The factor gives 1.5 and flags it: "Asks only a quick question, not a self-introduction". The reviewer
+  note says the same: "no time for new joiners' introductions".
+- The first version also fired on "X has joined" (a child arriving late) in good_B552 and on "joined the second
+  link" in excellent_B472. Arrivals no longer count.
+- **Missed:** the weak_B558 reviewer note also asks for "time for new joiners", but nothing in its transcript says
+  a child is new, so the factor reports "not assessed" there. It cannot see who is new from the transcript alone.
+
+**Masking fix.** While checking the B482 evidence, a common first name was found unmasked in the masked text. It
+is neither a Zoom name nor rare, and spaCy missed it. A capitalisation rule now catches such names (see
+`PRIVACY.md`):
+- It adds 2–11 more-common words per class to the mask.
+- All 12 transcripts pass the leak scan.
+
+Masking more names also changes factors 1 and 2 slightly, because more `Name_NN` slots now link to a child. For
+example, in good_B552 individual attention goes from 2.40 to 2.99.
+
+| Measure | Step 4 | Step 5 |
+|---|---|---|
+| Spearman, introduction alone | 0.69 | **0.74** |
+| Spearman, individual attention alone | −0.34 | −0.32 |
+| Spearman, combined | 0.44 | 0.42 |
+| Exact / within one, leave-one-out | 4/10 / 7/10 | 2/10 / 6/10 |
+
+The combined label is not yet reliable: with 10 classes, refitting 3 cut-points moves 2 labels. Factors 2–5 each
+rank the classes the right way; individual attention still ranks them the wrong way.
+
 ## Step 4: + conclusion (2026-12-04)
 
 The last 6 minutes of the teacher's talk: a recap (1.75), asking for doubts (0.75), the next class (0.75), a

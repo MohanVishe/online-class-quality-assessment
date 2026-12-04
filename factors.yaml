@@ -41,3 +41,9 @@ factors:
     weight: 15                # the closing mirrors the introduction
     params:
       window_min: 6           # the closing: this many minutes before the teacher's last words
+
+  new_joiners:
+    enabled: true
+    weight: 10                # only assessed when a new joiner is mentioned; never a penalty otherwise
+    params:
+      window_min: 5           # an invitation or self-introduction within this many minutes of the mention counts
