@@ -7,6 +7,7 @@ from . import (  # noqa: F401
     introduction,
     new_joiners,
     presence,
+    technical,
     understanding,
 )
 from .base import REGISTRY, ClassContext, Evidence, Factor, FactorResult  # noqa: F401

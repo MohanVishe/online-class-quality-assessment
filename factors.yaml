@@ -87,3 +87,9 @@ factors:
     weight: 5                 # praise counts do not match the reviewers' "pleasantness" (tone); see EVALUATION step 8
     params:
       praise_per_10min_full: 6.0
+
+  technical:
+    enabled: true
+    weight: 5                 # delivery expectation; repeated problems only
+    params:
+      free_moments: 1         # one raised problem in a class is normal
