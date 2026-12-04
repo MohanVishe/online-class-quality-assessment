@@ -12,7 +12,9 @@ from pathlib import Path
 
 import gradio as gr
 
-from cqa2 import media, pipeline, report, scoring
+from cqa2 import media, pipeline, report, report_html, scoring
+
+RUN_LOCK = threading.Lock()   # one class at a time: the GPU and the local LLM are shared (api.py uses it too)
 
 INTRO = """# Online class quality assessment
 Upload the class **recording** (`.mp4`), its **Zoom transcript** (`.vtt`), or both. With a transcript, its
@@ -29,6 +31,11 @@ def factor_table() -> list[list]:
 
 
 def _work(vtt_file, video_file, log) -> dict:
+    with RUN_LOCK:
+        return _assess(vtt_file, video_file, log)
+
+
+def _assess(vtt_file, video_file, log) -> dict:
     if vtt_file:
         text = Path(vtt_file).read_text(encoding="utf-8", errors="ignore")
         secs = media.duration_s(video_file) if video_file else None
@@ -60,7 +67,7 @@ def run(vtt_file, video_file):
     lines: list[str] = []
     while (msg := q.get()) is not None:
         lines.append(f"- {msg}")
-        yield "\n".join(lines), None, None
+        yield gr.update(), "\n".join(lines), None, None
     if "err" in box:
         raise gr.Error(box["err"])
     res = box["res"]
@@ -69,7 +76,9 @@ def run(vtt_file, video_file):
     md_file = out.with_suffix(".md")
     md = report.render(res)
     md_file.write_text(md, encoding="utf-8")
-    yield md, res, [str(md_file), str(out)]
+    html_file = out.with_suffix(".html")
+    html_file.write_text(report_html.page(res), encoding="utf-8")
+    yield report_html.render_html(res), md, res, [str(html_file), str(md_file), str(out)]
 
 
 with gr.Blocks(title="Online class quality assessment", delete_cache=(1800, 3600)) as demo:
@@ -83,12 +92,14 @@ with gr.Blocks(title="Online class quality assessment", delete_cache=(1800, 3600
             gr.Dataframe(factor_table(), headers=["factor", "status", "weight"], label="Factors (factors.yaml)",
                          interactive=False)
         with gr.Column(scale=2):
-            with gr.Tab("Assessment"):
+            with gr.Tab("Report"):
+                rep = gr.HTML()
+            with gr.Tab("Plain text"):
                 out = gr.Markdown()
             with gr.Tab("Measurements"):
                 meas = gr.JSON()
             dl = gr.File(label="Download report", file_count="multiple")
-    btn.click(run, [vtt, vid], [out, meas, dl])
+    btn.click(run, [vtt, vid], [rep, out, meas, dl])
 
 if __name__ == "__main__":
     demo.queue(default_concurrency_limit=1, max_size=8).launch(
