@@ -7,6 +7,68 @@ are not in this repo.
 Leave-one-out refits only the label cut-points on the other nine classes. The factor's thresholds were set while
 looking at all ten, so the exact-label figure is optimistic. Spearman does not depend on cut-points.
 
+## Steps 7–9: video, voice, warmth, technical readiness (2026-12-04)
+
+These factors need the recording. Each recording is measured once, locally on the CPU:
+- frames about every 20 s, with OpenCV;
+- a pitch track, with Praat;
+- a loudness track.
+
+This takes 15–60 s per class. Only numbers are cached: no images, no audio. A frame taken while the teacher speaks
+shows the teacher, because of Zoom's speaker view: either full frame or, during screen share, as a thumbnail.
+
+| Class | Gold | Background | Camera / face | Lighting | Voice energy | Warmth | Technical |
+|---|---|---|---|---|---|---|---|
+| excellent_B472 | Excellent | 3.58 | 3.61 | 4 | 3 | 1.25 | 3.25 |
+| excellent_B491 | Excellent | 3.81 | 3.38 | 4 | 2 | 3.20 | 4 |
+| good_B552 | Good | 4.00 | 3.80 | 2 | 2 | 3.20 | 4 |
+| good_B435 | Good | 4.00 | 3.77 | 4 | 1 | 0.00 | 3.5 |
+| average_B516 | Average | 1.96 | 3.79 | 3 | 1 | 1.05 | 4 |
+| average_B435 | Average | 3.50 | 2.57 | **1** | 2 | 1.39 | 3.5 |
+| weak_B558 | Poor | 1.36 | 2.73 | 4 | 2 | 4.00 | 4 |
+| weak_B482 | Poor | 3.85 | 3.85 | 4 | 1 | 0.10 | 2.5 |
+| quality-issue_B392 | Poor | **0.86** | 3.03 | 3 | 1 | 2.17 | **2.0** |
+| quality-issue_B441 | Poor | 2.50 | **1.54** | 4 | 2 | 1.65 | **0.0** |
+
+Against the reviewer notes:
+- **Agrees:**
+  - B392 "no background" gets the lowest background score.
+  - B441 "face not visible": its face is found in 6 of 62 frames.
+  - average_B435 "sit where there is light" gets the lowest lighting score.
+  - Both quality-issue classes get the lowest technical scores. B392's teacher asks "can you hear me?" four times
+    mid-class, and B441 has 8 silences of over a minute.
+- **Disagrees:**
+  - weak_B558 "background kept" scores 1.36. The teacher is mostly a small screen-share thumbnail there, and the
+    backdrop check is unreliable on it.
+  - weak_B482 "camera sometimes off" scores 3.85. Sampling every 20 s catches only 1 camera-off frame while the
+    teacher speaks.
+  - **Warmth does not match the notes.** good_B552 and weak_B558 praise often ("excellent move, well played"), yet
+    their notes ask for "more pleasant interaction". The reviewers mean tone, which praise counts do not capture. Its
+    weight is 5, and it is kept because a positive response to mistakes is a framework behaviour.
+
+Fixes made after reading the evidence:
+- Praise words used as questions ("correct?") no longer count.
+- "No problem, we can do one more puzzle" is not encouragement after a mistake.
+- "Can you hear me?" counts as a technical problem only after the first 5 minutes.
+- The background is judged only when there are at least 10 frames of the teacher.
+
+Alone, on 10 classes:
+- background 0.57;
+- understanding 0.58;
+- technical 0.45;
+- voice energy 0.42;
+- camera / face 0.28;
+- lighting 0.01;
+- warmth −0.08.
+
+**All twelve factors:** Spearman **0.58**; leave-one-out exact 3/10 and within one 8/10. The baselines are 4/10
+and 8/10.
+
+**Not built, on purpose:**
+- **Facial expression.** The framework says not to infer attitude from facial expressions, and the teacher is a
+  small thumbnail for most of every class.
+- **A general text-sentiment model.** It would read chess talk ("capture", "attack", "kill") as negative.
+
 ## Step 6: + checks for understanding (2026-12-04)
 
 Rated critical in the framework. The factor counts three kinds of teacher moves per 10 minutes:

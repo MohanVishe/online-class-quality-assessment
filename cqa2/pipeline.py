@@ -11,7 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import ingest, media, privacy, roles, scoring
+from . import av, ingest, media, privacy, roles, scoring
 from .factors import REGISTRY, ClassContext
 from .ingest import Cue
 
@@ -91,16 +91,33 @@ def _result(ctx: ClassContext, info: dict, cfg: dict, t0: float, source: dict) -
     }
 
 
-def assess(vtt_text: str, media_seconds: float | None = None, cfg: dict | None = None) -> dict:
+def _with_av(ctx: ClassContext, recording, av_cache, log) -> None:
+    """Video and voice measures, when a recording is given. Optional: without them, those factors say
+    "not assessed" and the rest still run."""
+    if recording is None:
+        return
+    try:
+        ctx.av = av.analyse(recording, cache_dir=av_cache, log=log)
+    except (ImportError, OSError, ValueError) as e:
+        log(f"Video/voice measures skipped: {e}")
+
+
+def assess(vtt_text: str, media_seconds: float | None = None, cfg: dict | None = None, recording=None,
+           av_cache=None, log=print) -> dict:
     t0 = time.perf_counter()
     cfg = cfg or scoring.load_config()
+    if recording is not None and media_seconds is None:
+        media_seconds = media.duration_s(recording)
     ctx, info = build_context(vtt_text, media_seconds)
-    return _result(ctx, info, cfg, t0, {"source": "Zoom transcript"})
+    _with_av(ctx, recording, av_cache, log)
+    src = "Zoom transcript" + (" + recording (video and voice)" if ctx.av else "")
+    return _result(ctx, info, cfg, t0, {"source": src})
 
 
-def assess_recording(path: str | Path, cfg: dict | None = None, log=print) -> dict:
+def assess_recording(path: str | Path, cfg: dict | None = None, log=print, av_cache=None) -> dict:
     t0 = time.perf_counter()
     cfg = cfg or scoring.load_config()
     cues, src = cues_from_recording(path, log)
     ctx, info = context_from_cues(cues, media.duration_s(path))
+    _with_av(ctx, path, av_cache, log)
     return _result(ctx, info, cfg, t0, src)

@@ -45,8 +45,20 @@ Zoom .vtt ─► parse captions ─► who is who ─► mask names ─► leak 
 |---|---|---|
 | Individual attention | Children called by name who answered; named exchanges per 10 min; how evenly turns are spread (Gini); children never called on | transcript |
 | Introduction and rapport | In the opening minutes: greeting, asking how the children are, introductions, children named and answering, topic stated; flags going straight into revision | transcript |
+| Homework | Homework set, made concrete, near the end, children respond; checking old homework does not count | transcript |
+| Conclusion | In the last minutes: recap, asking for doubts, the next class, goodbye | transcript |
+| New joiners | When a new child is mentioned: invited to introduce themselves, or only asked a quick question | transcript |
+| Checks for understanding | Whole-class responses, reasoning prompts ("why?", "what if?"), follow-ups ("are you sure?") per 10 min; a bare "understood?" earns nothing | transcript |
+| Warmth | Praise and encouragement per 10 min, kind handling of mistakes, harsh remarks | transcript |
+| Technical readiness | Moments where sound, video, screen or connection problems are raised; silences over a minute | transcript (+ audio) |
+| Background | The academy's branded 8x8 backdrop behind the teacher | video frames |
+| Camera on, face visible | Camera-off cards and face detection while the teacher speaks | video frames |
+| Lighting | Median brightness of the teacher's face | video frames |
+| Voice energy | Pace (words per minute of teacher speech) and pitch variation of the teacher's voice | audio |
 
-With fewer than 3 factors, the label is shown as provisional.
+The video and voice factors need the recording. With a transcript alone they are "not assessed", and the other
+weights are renormalised. Frames are analysed with OpenCV and pitch with Praat (parselmouth), both locally on the
+CPU, and only numbers are kept. With fewer than 3 assessed factors, the label is shown as provisional.
 
 ## Run it
 

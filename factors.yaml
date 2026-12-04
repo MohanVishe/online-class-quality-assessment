@@ -53,3 +53,23 @@ factors:
     weight: 20                # rated critical in the framework (priority 5)
     params:
       min_minutes: 10
+
+  # Video factors: need the recording. Basic delivery expectations in the framework, so low weights.
+  background:
+    enabled: true
+    weight: 5
+    params:
+      full_share: 0.8         # background behind the teacher in this share of frames earns the full score
+
+  camera_face:
+    enabled: true
+    weight: 10
+    params:
+      off_tolerance: 0.25     # camera off for this share of teaching frames (or more) loses the whole "camera on" half
+      face_full: 0.8          # face detected in this share of the teacher's frames earns the whole "face" half
+
+  lighting:
+    enabled: true
+    weight: 5
+    params:
+      steps: [40, 55, 70, 85] # median face brightness (0-255) needed for 1, 2, 3 and 4 points

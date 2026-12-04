@@ -26,18 +26,17 @@ against the labelled classes before the next.
 |---|---|---|---|
 | 1 | Individual attention ✔ | transcript | rules on speaker turns and masked name mentions |
 | 2 | Introduction and rapport; starting straight into revision ✔ | transcript | rules on the first 6 min (topic: 10) |
-| 3 | Homework | transcript | rules near the end |
-| 4 | Conclusion and recap | transcript | rules on the last ~5 min; "not assessed" if the transcript misses the end |
-| 5 | New-student introduction | transcript | rules |
-| 6 | Checks for understanding, considering everyone | transcript | rules + chess lexicon |
-| 7 | Pleasant interaction (text) | transcript | small local sentiment model on CPU |
-| 8 | Teacher camera / face visible | video frames | ffmpeg keyframes + OpenCV face detector |
-| 9 | 8x8 background, lighting | video frames | OpenCV |
-| 10 | Facial expression (warmth), low weight | face crops | small ONNX emotion model, class-level only |
-| 11 | Voice energy | audio | pitch range, loudness, pace; a speech-emotion model only if it adds signal |
-| 12 | Spoken technical problems | transcript | rules |
-| 13 | LLM enrichment | masked transcript | local Ollama model; masked text to Groq only if the local model is too slow |
-| 14 | Recording without a transcript | audio | local faster-whisper + voice embeddings |
+| 3 | Homework ✔ | transcript | rules near the end |
+| 4 | Conclusion and recap ✔ | transcript | rules on the last 6 min; "not assessed" if the transcript misses the end |
+| 5 | New-student introduction ✔ | transcript | rules |
+| 6 | Checks for understanding ✔ | transcript | rules: whole-class responses, reasoning prompts, follow-ups |
+| 7 | Background, camera on / face visible, lighting ✔ | video frames | ffmpeg keyframes + OpenCV (ported from the earlier build, tuned on these recordings) |
+| 8 | Voice energy ✔; warmth ✔ | audio; transcript | pace and Praat pitch variation; praise / encouragement / harsh-remark rules |
+| 9 | Technical readiness ✔ | transcript (+ audio) | rules on raised problems; silences over a minute |
+| 10 | Recording without a transcript ✔ | audio | local faster-whisper + voice embeddings |
+| — | Facial expression | face crops | **not built.** The framework says not to infer attitude from facial expressions, and the teacher's face is a small thumbnail for most of a class (screen share) |
+| — | Text sentiment model | transcript | **not built.** Praise and encouragement rules give checkable quotes; a general sentiment model scores chess talk ("capture", "attack", "kill the king") as negative |
+| — | LLM enrichment | masked transcript | **not built yet.** Needs Ollama installed (Mohan's yes); masked text to Groq only if the local model is too slow |
 
 ## Principles
 

@@ -20,7 +20,8 @@ if not a.vtt and not a.recording:
 
 if a.vtt:
     secs = media.duration_s(a.recording) if a.recording else None
-    res = pipeline.assess(Path(a.vtt).read_text(encoding="utf-8", errors="ignore"), secs)
+    res = pipeline.assess(Path(a.vtt).read_text(encoding="utf-8", errors="ignore"), secs, recording=a.recording,
+                          log=lambda m: print(f"... {m}", file=sys.stderr))
 else:
     res = pipeline.assess_recording(a.recording, log=lambda m: print(f"... {m}", file=sys.stderr))
 print(report.render(res))

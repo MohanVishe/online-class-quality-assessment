@@ -72,6 +72,8 @@ def main():
     ap.add_argument("--data", default="/data/recordings")
     ap.add_argument("--out", default="/data/runs/eval")
     ap.add_argument("--write-cuts", action="store_true")
+    ap.add_argument("--no-av", action="store_true", help="transcripts only: skip video and voice measures")
+    ap.add_argument("--av-cache", default="/data/runs/av_cache", help="numbers-only cache of video/voice measures")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -80,7 +82,8 @@ def main():
     rows, unlabelled = [], []
     for cid, gold, vtt, mp4 in classes(Path(a.data)):
         res = pipeline.assess(vtt.read_text(encoding="utf-8", errors="ignore"),
-                              media.duration_s(mp4) if mp4 else None, cfg)
+                              media.duration_s(mp4) if mp4 else None, cfg,
+                              recording=None if a.no_av else mp4, av_cache=a.av_cache, log=lambda *_: None)
         (out / f"{cid}.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
         (out / f"{cid}.md").write_text(report.render(res), encoding="utf-8")
         (rows if gold is not None else unlabelled).append((cid, gold, res))

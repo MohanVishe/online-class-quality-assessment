@@ -33,7 +33,7 @@ def _work(vtt_file, video_file, log) -> dict:
         text = Path(vtt_file).read_text(encoding="utf-8", errors="ignore")
         secs = media.duration_s(video_file) if video_file else None
         log("Reading the Zoom transcript")
-        return pipeline.assess(text, secs)
+        return pipeline.assess(text, secs, recording=video_file or None, log=log)
     return pipeline.assess_recording(video_file, log=log)
 
 

@@ -16,6 +16,9 @@ dependencies = [
     "sherpa-onnx>=1.10",
     "soundfile>=0.12",
     "numpy>=1.26",
+    # Video and voice factors: frames (OpenCV, CPU) and pitch (Praat)
+    "opencv-python-headless>=4.9,<5",   # 5.x drops the Haar cascade API the ported detector uses
+    "praat-parselmouth>=0.4.4",
     "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
 ]
 

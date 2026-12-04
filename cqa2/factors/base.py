@@ -50,6 +50,7 @@ class ClassContext:
     children: list[str]
     duration_s: float
     coverage: dict
+    av: object | None = None   # cqa2.av.AV when a recording is given; None for a transcript alone
 
 
 class Factor:
