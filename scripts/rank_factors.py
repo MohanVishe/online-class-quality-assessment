@@ -67,6 +67,7 @@ def main():
     for k, w, n, al, rho, d, ex, wi in sorted(out, key=lambda x: x[5]):
         print(f"{k:22s} {w:3d} {n:3d} {al:6.2f} {rho:10.2f} {d:+6.2f} {ex:6d} {wi:7d}")
     print("d_rho < 0: removing the factor lowers agreement (it helps). d_rho > 0: it hurts.")
+    print(f"Cut-points fitted on all {len(rows)} with these weights: {fit_cuts(list(zip(base, golds)))}")
 
 
 if __name__ == "__main__":
