@@ -1,0 +1,128 @@
+# Evaluation factors. Turn one off, change its weight or its parameters here; no code change needed.
+# Scores are 0-4 per factor. The class score is the weighted average of the factors that could be assessed,
+# scaled to 0-100. A factor without enough evidence is left out and the other weights are renormalised.
+
+labels: [Poor, Average, Good, Excellent]
+# A class at or above a cut-point gets the next label. Refit with: uv run python scripts/run_eval.py --write-cuts
+# (fitted on the 10 labelled classes with gemma4:e4b, together with the basic standards below; see docs/EVALUATION.md)
+cut_points: [55.8, 60.0, 63.4]
+
+# Basic standards: delivery basics. A class that
+# fails one (factor score below min_score, i.e. below "adequate") is rated Average at best; a class that passes all
+# of them is rated Average at least. Not assessed (e.g. no recording): no floor, only the cap from failures.
+standards:
+  min_score: 2.0
+  factors: [background, camera_face, technical, introduction]
+# With fewer assessed factors than this, the label is shown as provisional.
+min_factors_for_final_label: 3
+
+factors:
+  individual_attention:
+    enabled: true
+    weight: 0                 # context only: Spearman -0.32 alone on the 10 classes (EVALUATION step 10)
+    params:
+      reply_window_s: 20              # a child answering within this many seconds counts as a reply
+      target_exchanges_per_10min: 3.0 # named exchanges per 10 minutes that earn the full rate component
+      active_child_turns: 3           # turns a child needs to count as active
+      min_children: 2
+      min_minutes: 10
+      max_examples: 6
+
+  introduction:
+    enabled: true
+    weight: 15
+    params:
+      window_min: 6           # the opening: this many minutes from the teacher's first words
+      topic_window_min: 10    # the topic may be stated a little later, after a short revision
+      max_start_min: 8        # teacher silent until later than this: the start was probably not recorded
+      target_child_turns: 4   # children's turns in the opening that earn the full "children respond" part
+
+  homework:
+    enabled: true
+    weight: 10                # a delivery expectation, weighted below teaching behaviour
+    params:
+      end_window_min: 12      # homework set within this many minutes of the teacher's last words counts as "at the end"
+      ack_window_s: 30        # a child answering within this many seconds counts as acknowledging it
+
+  conclusion:
+    enabled: true
+    weight: 15                # the closing mirrors the introduction
+    params:
+      window_min: 6           # the closing: this many minutes before the teacher's last words
+
+  new_joiners:
+    enabled: true
+    weight: 10                # only assessed when a new joiner is mentioned; never a penalty otherwise
+    params:
+      window_min: 5           # an invitation or self-introduction within this many minutes of the mention counts
+
+  understanding:
+    enabled: true
+    weight: 20
+    params:
+      min_minutes: 10
+
+  participation:
+    enabled: true
+    weight: 10                # student talk time
+    params:
+      share_steps: [0.06, 0.12, 0.18, 0.25]   # children's share of words for 1-4 points
+      monologue_steps_min: [12, 8, 5, 3]      # longest stretch with no child speaking, for 1-4 points
+
+  # Video factors: need the recording. Basic delivery expectations, so low weights.
+  background:
+    enabled: true
+    weight: 5
+    params:
+      full_share: 0.8         # background behind the teacher in this share of frames earns the full score
+
+  camera_face:
+    enabled: true
+    weight: 10
+    params:
+      off_tolerance: 0.25     # camera off for this share of teaching frames (or more) loses the whole "camera on" half
+      face_full: 0.8          # face detected in this share of the teacher's frames earns the whole "face" half
+
+  lighting:
+    enabled: true
+    weight: 0                 # context only: no signal alone (Spearman 0.01)
+    params:
+      steps: [40, 55, 70, 85] # median face brightness (0-255) needed for 1, 2, 3 and 4 points
+
+  # Energy and warmth
+  voice_energy:
+    enabled: true
+    weight: 10                # needs the recording
+    params:
+      pace_wpm: [135, 170]    # words per minute of teacher speech for 1 and 2 points (earlier build)
+      pitch_sd_st: [3.6, 4.4] # pitch variation (semitones, SD) for 1 and 2 points (earlier build)
+
+  warmth:
+    enabled: true
+    weight: 0                 # context only: no signal alone (Spearman -0.08)
+    params:
+      praise_per_10min_full: 6.0
+
+  technical:
+    enabled: true
+    weight: 5                 # delivery expectation; repeated problems only
+    params:
+      free_moments: 1         # one raised problem in a class is normal
+
+  # LLM-judged factors (local Ollama by default; masked text only). Not assessed without an LLM.
+  llm_opening:
+    enabled: true
+    weight: 10
+  llm_closing:
+    enabled: true
+    weight: 10
+  llm_tone:
+    enabled: true
+    weight: 0                 # context only: no signal alone (Spearman 0.00)
+  llm_misconceptions:
+    enabled: true
+    weight: 15                # responding to a wrong answer
+
+# Review agent: an LLM second reviewer. Reported beside the score; never changes it.
+review_agent:
+  enabled: true

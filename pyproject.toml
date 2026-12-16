@@ -1,0 +1,53 @@
+[project]
+name = "online-class-quality-assessment"
+version = "0.1.0"
+description = "Local-first assessment of online class recordings: Poor, Average, Good or Excellent, with timestamped evidence."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "gradio>=5.0",
+    "pyyaml>=6.0",
+    "rapidfuzz>=3.9",
+    "wordfreq>=3.1",
+    "spacy>=3.8,<3.9",
+    # Recordings without a transcript: local speech-to-text and voice embeddings
+    "faster-whisper>=1.1",
+    "nvidia-cublas-cu12>=12.4; sys_platform == 'linux'",
+    "nvidia-cudnn-cu12>=9.1,<9.6; sys_platform == 'linux'",
+    "sherpa-onnx>=1.10",
+    "soundfile>=0.12",
+    "numpy>=1.26",
+    # Video and voice factors: frames (OpenCV, CPU) and pitch (Praat)
+    "opencv-python-headless>=4.9,<5", # 5.x drops the Haar cascade API the ported detector uses
+    "praat-parselmouth>=0.4.4",
+    "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+    "python-dotenv>=1.2.4",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cqa2"]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.6"]
+
+[tool.ruff]
+line-length = 125
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["B905"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.File", "fastapi.Query", "fastapi.Header", "fastapi.Depends"]
