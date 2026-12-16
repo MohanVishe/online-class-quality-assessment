@@ -83,8 +83,8 @@ assessment, over OpenTelemetry. Off unless `LANGFUSE_HOST` and its keys are set.
 
 **16. Model choices were not written down.** *Added.*
 [docs/MODELS.md](docs/MODELS.md) lists every model, where it runs, why it was picked and the alternatives. The one
-open candidate is OpenCV's YuNet face detector in place of the Haar cascades, to be switched only if it measures
-better on the same frames.
+newer face detector, OpenCV's YuNet, was tested on the same frames and made the results worse (class score 0.62
+against 0.67, held-out exact 3/10 against 5/10), so the Haar cascades stay.
 
 **What is missing** (not built):
 - More labelled classes, and a second labeller to measure how much two humans agree. Without these no figure here

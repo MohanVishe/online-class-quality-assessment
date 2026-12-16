@@ -85,9 +85,19 @@ still contains a name seen in the class. The larger `en_core_web_trf` would find
 the leak scan is the safety net that matters.
 
 **OpenCV Haar cascades for faces.** They are built into OpenCV and fast on a CPU. They miss turned and small faces
-more often than newer detectors. **Candidate upgrade:** OpenCV's YuNet detector (a small ONNX model, also CPU). It
-replaces Haar only if, on the same frames, it finds the teacher's face more often and the camera-and-face factor
-still ranks the classes no worse. Until that is measured, Haar stays.
+more often than newer detectors. **Tested and not adopted: OpenCV's YuNet** (a 232 KB ONNX model, also CPU). The
+whole evaluation was re-run with YuNet in place of Haar on the same frames, with everything else unchanged
+(2026-12-17):
+
+| | Haar (shipped) | YuNet |
+|---|---|---|
+| Camera on, face visible, alone (Spearman) | 0.28 | 0.13 |
+| Backdrop, alone | 0.57 (10 classes) | 0.69 (9 classes) |
+| Class score (Spearman) | 0.67 | 0.62 |
+| Exact labels, held out | 5/10 | 3/10 |
+
+Why it did worse was not measured. The frame rules (face size, the share-screen thumbnail) were tuned around Haar,
+so a fair YuNet version would need its own thresholds and more labelled classes to set them. Haar stays.
 
 **Praat for pitch.** Not a learned model: a standard phonetics tool for measuring how much the voice's pitch varies.
 Only numbers are kept.
