@@ -81,13 +81,28 @@ def outbound_check(text: str) -> None:
 # One trace per assessment (pipeline sets TRACE), one generation per LLM call. Off unless LANGFUSE_HOST, _PUBLIC_KEY
 # and _SECRET_KEY are set. Masked text only; point it at a Langfuse you run yourself. A failure never stops a run.
 TRACE: contextvars.ContextVar[str | None] = contextvars.ContextVar("ocqa_trace", default=None)
+_TRACE_DOWN = False   # set after the first connection failure, so a stopped Langfuse costs one short wait, not one per call
+
+
+def _local_host(url: str) -> bool:
+    """This machine or a container on its Docker network (a name with no dot)."""
+    from urllib.parse import urlparse
+
+    h = urlparse(url).hostname or ""
+    return h in ("localhost", "127.0.0.1", "::1", "host.docker.internal") or "." not in h
 
 
 def _trace(name: str, model: str, messages: list[dict], out: dict | None, t0: float, cached: bool, error: str = ""):
     """Send one LLM call to Langfuse as an OpenTelemetry span (OTLP/HTTP JSON, the format Langfuse v4 takes)."""
+    global _TRACE_DOWN
     host, pk, sk = (os.environ.get(k) for k in ("LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"))
-    if not (host and pk and sk):
+    if not (host and pk and sk) or _TRACE_DOWN:
         return
+    if not _local_host(host):   # a hosted Langfuse is a cloud service: same name check as a cloud LLM call
+        try:
+            outbound_check(json.dumps([messages[1:], out], ensure_ascii=False))
+        except OutboundRefused:
+            return
     attrs = {"langfuse.trace.name": "ocqa assessment", "langfuse.observation.type": "generation",
              "gen_ai.request.model": model, "langfuse.observation.model.name": model,
              "langfuse.observation.input": json.dumps(messages, ensure_ascii=False),
@@ -101,7 +116,9 @@ def _trace(name: str, model: str, messages: list[dict], out: dict | None, t0: fl
     body = {"resourceSpans": [{"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "ocqa"}}]},
                                "scopeSpans": [{"scope": {"name": "ocqa"}, "spans": [span]}]}]}
     try:
-        httpx.post(f"{host.rstrip('/')}/api/public/otel/v1/traces", json=body, auth=(pk, sk), timeout=10)
+        httpx.post(f"{host.rstrip('/')}/api/public/otel/v1/traces", json=body, auth=(pk, sk), timeout=3)
+    except httpx.TransportError:
+        _TRACE_DOWN = True
     except httpx.HTTPError:
         pass
 
@@ -182,7 +199,12 @@ def ask(system: str, user: str, schema: dict, num_ctx: int = 8192, payload: str 
         fb = os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b"
         cp = _cache_path(hashlib.sha256(json.dumps(["groq", fb, messages, schema, num_ctx], sort_keys=True)
                                         .encode()).hexdigest()[:32])   # cached as the model that answered
-        out = _groq(messages, schema, fb, payload)
+        try:
+            out = _groq(messages, schema, fb, payload)
+        except (LLMUnavailable, OutboundRefused) as e2:
+            _trace(name, fb, messages, None, t0, cached=False, error=str(e2)[:200])
+            raise
+        model = fb
     if cp:
         cp.parent.mkdir(parents=True, exist_ok=True)
         cp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")

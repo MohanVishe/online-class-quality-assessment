@@ -79,8 +79,9 @@ name, the request is not sent and that factor says "not assessed". Labels are ne
 ## Optional tracing (Langfuse)
 
 If you set `LANGFUSE_HOST` and its keys, every LLM call is recorded as a trace (prompt, answer, which quotes were
-kept). Traces hold masked text only. Point it at a Langfuse you run yourself; a hosted Langfuse is a cloud service
-and gets the same masked text a cloud LLM would.
+kept). Traces hold masked text only. Point it at a Langfuse you run yourself. A hosted Langfuse is a cloud service,
+so each trace first goes through the same outbound check as a cloud LLM call, and one that fails is not sent.
+If Langfuse is not reachable, tracing switches itself off for the rest of the run instead of slowing it down.
 
 ## Known limits
 
