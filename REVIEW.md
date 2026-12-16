@@ -72,6 +72,20 @@ files is written next to each run, outside git. Per-class comparison reports are
 `docker-compose.yml` used `restart: unless-stopped`, so the app, Ollama and any tunnel came back whenever Docker
 started. They now start only on demand.
 
+**14. The production image no longer built.** *Fixed.*
+Rebuilding the image after the clean-up failed: the Dockerfile copied `docs/COMPARISON.md`, a per-class report that
+was removed from the repository. The app now reads that report, if present, from the saved-assessments folder
+(`OCQA_SAMPLES`), and the Dockerfile no longer copies it.
+
+**15. LLM calls could not be inspected.** *Added.*
+Every LLM call can now be recorded in a self-hosted Langfuse (prompt, answer, model, time), one trace per
+assessment, over OpenTelemetry. Off unless `LANGFUSE_HOST` and its keys are set. Tested against Langfuse 4.83.
+
+**16. Model choices were not written down.** *Added.*
+[docs/MODELS.md](docs/MODELS.md) lists every model, where it runs, why it was picked and the alternatives. The one
+open candidate is OpenCV's YuNet face detector in place of the Haar cascades, to be switched only if it measures
+better on the same frames.
+
 **What is missing** (not built):
 - More labelled classes, and a second labeller to measure how much two humans agree. Without these no figure here
   can be trusted beyond "points the right way".

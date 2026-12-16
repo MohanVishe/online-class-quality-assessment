@@ -11,12 +11,14 @@ turns its answer into a score. Answers are cached by prompt hash (OCQA_LLM_CACHE
 """
 from __future__ import annotations
 
+import contextvars
 import difflib
 import hashlib
 import json
 import os
 import re
 import time
+import uuid
 from pathlib import Path
 
 import httpx
@@ -73,6 +75,35 @@ def outbound_check(text: str) -> None:
     probs = outbound_problems(text)
     if probs:
         raise OutboundRefused("Not sent to the cloud model: " + "; ".join(probs) + ".")
+
+
+# ---------------------------------------------------------------- optional tracing (Langfuse)
+# One trace per assessment (pipeline sets TRACE), one generation per LLM call. Off unless LANGFUSE_HOST, _PUBLIC_KEY
+# and _SECRET_KEY are set. Masked text only; point it at a Langfuse you run yourself. A failure never stops a run.
+TRACE: contextvars.ContextVar[str | None] = contextvars.ContextVar("ocqa_trace", default=None)
+
+
+def _trace(name: str, model: str, messages: list[dict], out: dict | None, t0: float, cached: bool, error: str = ""):
+    """Send one LLM call to Langfuse as an OpenTelemetry span (OTLP/HTTP JSON, the format Langfuse v4 takes)."""
+    host, pk, sk = (os.environ.get(k) for k in ("LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"))
+    if not (host and pk and sk):
+        return
+    attrs = {"langfuse.trace.name": "ocqa assessment", "langfuse.observation.type": "generation",
+             "gen_ai.request.model": model, "langfuse.observation.model.name": model,
+             "langfuse.observation.input": json.dumps(messages, ensure_ascii=False),
+             "langfuse.observation.output": json.dumps(out, ensure_ascii=False),
+             "langfuse.observation.metadata.backend": backend(), "langfuse.observation.metadata.cached": str(cached)}
+    if error:
+        attrs |= {"langfuse.observation.level": "ERROR", "langfuse.observation.status_message": error}
+    span = {"traceId": TRACE.get() or uuid.uuid4().hex, "spanId": uuid.uuid4().hex[:16], "name": name, "kind": 1,
+            "startTimeUnixNano": str(int(t0 * 1e9)), "endTimeUnixNano": str(int(time.time() * 1e9)),
+            "attributes": [{"key": k, "value": {"stringValue": v}} for k, v in attrs.items()]}
+    body = {"resourceSpans": [{"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "ocqa"}}]},
+                               "scopeSpans": [{"scope": {"name": "ocqa"}, "spans": [span]}]}]}
+    try:
+        httpx.post(f"{host.rstrip('/')}/api/public/otel/v1/traces", json=body, auth=(pk, sk), timeout=10)
+    except httpx.HTTPError:
+        pass
 
 
 # ---------------------------------------------------------------- calls
@@ -136,12 +167,17 @@ def ask(system: str, user: str, schema: dict, num_ctx: int = 8192, payload: str 
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     key = hashlib.sha256(json.dumps([b, model, messages, schema, num_ctx], sort_keys=True).encode()).hexdigest()[:32]
     cp = _cache_path(key)
+    name = (schema.get("required") or ["answer"])[0]
+    t0 = time.time()
     if cp and cp.exists():
-        return json.loads(cp.read_text(encoding="utf-8"))
+        out = json.loads(cp.read_text(encoding="utf-8"))
+        _trace(name, model, messages, out, t0, cached=True)
+        return out
     try:
         out = _groq(messages, schema, model, payload) if b == "groq" else _ollama(messages, schema, num_ctx, model)
-    except LLMUnavailable:
+    except LLMUnavailable as e:
         if b != "ollama" or os.environ.get("OCQA_LLM_FALLBACK") != "groq":
+            _trace(name, model, messages, None, t0, cached=False, error=str(e)[:200])
             raise
         fb = os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b"
         cp = _cache_path(hashlib.sha256(json.dumps(["groq", fb, messages, schema, num_ctx], sort_keys=True)
@@ -150,6 +186,7 @@ def ask(system: str, user: str, schema: dict, num_ctx: int = 8192, payload: str 
     if cp:
         cp.parent.mkdir(parents=True, exist_ok=True)
         cp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    _trace(name, model, messages, out, t0, cached=False)
     return out
 
 

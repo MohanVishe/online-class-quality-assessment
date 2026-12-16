@@ -186,7 +186,7 @@ with gr.Blocks(title="Online class quality assessment", delete_cache=(1800, 3600
             with gr.Tab("Measurements"):
                 past_meas = gr.JSON()
             past_dl = gr.File(label="Download report", file_count="multiple")
-            comparison = Path(__file__).parent / "docs" / "COMPARISON.md"
+            comparison = SAMPLES / "COMPARISON.md"   # optional: scripts/compare_report.py --out <samples>/COMPARISON.md
             if comparison.exists():
                 with gr.Accordion("Comparison report: predicted vs expected, factor by factor, for every class",
                                   open=False):

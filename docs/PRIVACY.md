@@ -1,57 +1,96 @@
-# Privacy
+# Privacy: what happens to a class recording
 
-The classes are of children. The recordings and transcripts are confidential.
+The classes are of children, so the recordings and transcripts are treated as confidential.
 
-## Where the data goes
+**In one line:** everything runs on your own machine, names are replaced before any analysis, and nothing leaves
+the machine unless you switch on the cloud option, which then only gets masked text that passed a name check.
 
-- **The recordings and transcripts.**
-  - They are processed on the local machine only.
-  - The app keeps nothing from an upload. The uploaded files are deleted after each run, and Gradio's cache is
-    purged after an hour.
-- **Masking.**
-  - Masking happens before any analysis.
-  - Factors, reports and the downloaded JSON see only `Teacher_01`, `Student_NN`, `Media_NN` and `Name_NN`.
-  - The mapping from real name to pseudonym exists in memory only, for the length of one run.
-- **The leak scan.** Before a report is produced, it searches the masked text for every real name it saw:
-  - the speaker names
-  - names people introduced themselves with
-  - rare capitalised words it masked.
+```mermaid
+flowchart TD
+    U[You upload .vtt and/or .mp4] --> M[Mask names on your machine<br/>Teacher_01, Student_03, Name_07]
+    M --> X{Leak scan:<br/>any real name left?}
+    X -- yes --> Stop[Stop. No report.]
+    X -- no --> F[Factors and local LLM<br/>on your machine]
+    F --> Rep[Report: masked quotes and numbers]
+    F -. only if you switch it on .-> G{Outbound check<br/>on the exact text}
+    G -- passes --> Cloud[Cloud LLM gets masked text]
+    G -- fails --> NA[Not sent. Factor says 'not assessed'.]
+    U --> Del[Uploads deleted when the run ends]
+```
 
-  If it finds any, the run stops and no report is shown.
-- **Other personal data.** Emails, phone numbers and URLs are masked too.
-- **A last masking pass.** After the rules below, the masked lines are checked once more exactly as a prompt shows
-  them (`[MM:SS] Speaker: text`): any capitalised word that is not common English, a chess word or a pseudonym part,
-  and any spaCy PERSON token, is masked too. Up to three passes, until nothing is left.
-- **LLM factors and the review agent.**
-  - By default they use a local model (Ollama in Docker, on a private Docker network with no published port).
-    Nothing leaves the machine.
-  - Groq (a cloud model) is used only when chosen (`OCQA_LLM=groq`) or as a fallback (`OCQA_LLM_FALLBACK=groq`).
-    It receives masked text only: before each call, the class-derived part of the request (transcript lines, factor
-    summaries, evidence quotes) must pass an **outbound check**, the same test as the last masking pass, line by
-    line. A request that fails is not sent; the factor says "not assessed". The fixed prompt wording is ours and is
-    not class data.
-  - Labels are never put in a prompt.
-  - LLM answers can be cached on disk (`OCQA_LLM_CACHE`) so evaluations repeat exactly; the cache holds masked text
-    only and lives under `runs/`, outside git.
-- **External services otherwise.** Nothing else is sent anywhere. The API key lives in `.env` (git-ignored) or the
-  host's environment, never in the image or the repository.
-- **The repository.** It contains code and synthetic test data only. `.gitignore` excludes video, audio, `.vtt`,
-  `data/` and `runs/`.
+## Each kind of input
+
+**Transcript (`.vtt`)**
+
+| Step | What happens |
+|---|---|
+| Read | Captions and Zoom speaker names, in memory |
+| Masked | Teacher → `Teacher_01`, children → `Student_NN`, video accounts → `Media_NN`, other names → `Name_NN`. Emails, phone numbers and links too |
+| Checked | Leak scan: one real name left in the output and no report is produced |
+| Sent anywhere | Masked text to the local LLM. To a cloud LLM only if you switch it on, and only after the outbound check |
+| Kept | Nothing. The name-to-pseudonym map exists only during the run |
+
+**Audio (inside the `.mp4`)**
+
+| Step | What happens |
+|---|---|
+| Read | Extracted to a temporary file |
+| Turned into | Text (faster-whisper, only if there is no transcript), voice groups (CAM++), pitch and loudness numbers (Praat) |
+| Sent anywhere | No. Audio never leaves the machine and no LLM hears it |
+| Kept | Nothing. The temporary file is deleted when the run ends |
+
+**Video frames (inside the `.mp4`)**
+
+| Step | What happens |
+|---|---|
+| Read | One downscaled frame about every 20 seconds, in memory |
+| Turned into | Numbers only: face found or not, face brightness, backdrop present or not, camera on or off |
+| Sent anywhere | No. No model sees an image |
+| Kept | Nothing. Frames are not saved |
+
+Because no image is stored or sent, there is nothing to blur. If a future version sends frames to a vision model,
+it must blur faces first and use a local model.
+
+## How names are found
+
+Four finders work together, then a last pass and a scan:
+1. **Zoom speaker names**, matched in the text even when spelled differently.
+2. **spaCy** (a small local English model) for person names that are not Zoom names, such as nicknames.
+3. **A rare-word rule**: capitalised words that are not everyday English.
+4. **A capitalisation rule**: a word always written with a capital mid-sentence that is not a common English word
+   (this catches common first names that the other rules miss).
+
+Chess words and notation (Knight, Queen, Nf3, e4) are never masked. When the same child keeps answering to
+`Name_04`, that name is linked to that child, because children are often called by a nickname.
+
+**Last pass and leak scan.** The masked lines are checked again exactly as a prompt shows them, up to three times.
+Then the output is searched for every real name seen in the class. One hit, and the run stops.
+
+## Using a cloud LLM safely
+
+By default the LLM factors run on a local model (Ollama, on a private Docker network with no published port). If
+your machine cannot run one, you can let a cloud model answer instead: `OCQA_LLM=groq`, or `OCQA_LLM_FALLBACK=groq`
+to use it only when the local model fails.
+
+Before every cloud call, the exact class-derived text in the request (transcript lines, factor summaries, quotes)
+goes through the **outbound check**, the same test as the masker's last pass. If it finds a word that might be a
+name, the request is not sent and that factor says "not assessed". Labels are never put in a prompt.
+
+## Optional tracing (Langfuse)
+
+If you set `LANGFUSE_HOST` and its keys, every LLM call is recorded as a trace (prompt, answer, which quotes were
+kept). Traces hold masked text only. Point it at a Langfuse you run yourself; a hosted Langfuse is a cloud service
+and gets the same masked text a cloud LLM would.
 
 ## Known limits
 
-- Names outside the roster are found by three rules:
-  - spaCy's small English model (PERSON entities)
-  - a rare-word rule
-  - a capitalisation rule. A word written capitalised mid-sentence (or before a comma or "?" at a sentence start)
-    that never appears in lower case in the same transcript is masked if it is not a common English word
-    (zipf < 4.0). This was added on 2026-12-04, after a common first name, neither rare nor recognised by spaCy,
-    was found unmasked in a masked transcript.
-
-  A name all three miss is not masked. That covers names that are also common words, such as "Mark", unless spaCy
-  catches them, and names written in lower case.
-- spaCy sometimes tags chess words or Malayalam words as names. They are masked too, which costs readability, not
-  privacy.
+- A name that is also a common English word (such as "Mark") or written in lower case can slip past the finders
+  unless spaCy catches it. The outbound check has the same blind spot.
 - Two-letter names are not matched against the roster.
-- The outbound check flags words, not meaning: a name that is also a common English word passes it, as it passes
-  the masker. Words our own code writes into evidence (e.g. "Recaps") are allow-listed when they trip it.
+- spaCy sometimes takes a chess word or a Malayalam word for a name. It is masked anyway: that costs readability,
+  not privacy.
+
+## The repository
+
+Code and synthetic test data only. `.gitignore` excludes video, audio, `.vtt`, `data/` and `runs/`. Secrets live in
+`.env` (git-ignored) or the host's environment.

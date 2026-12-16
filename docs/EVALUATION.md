@@ -19,6 +19,8 @@ Run: `scripts/run_eval.py`, then `scripts/honest_eval.py` on that run.
 | The basic-standards rule alone, no score | – | 4/10 | 10/10 |
 | Second reviewer's own label (LLM, nothing fitted) | 0.51 | 2/10 | 9/10 |
 
+![Exact labels in-sample and held out](img/validation.png)
+
 **What this means.**
 - The class score ranks the classes in the right direction: Spearman 0.67, permutation p = 0.02. With 10 classes the
   95% bootstrap interval is wide, 0.05 to 0.95.
@@ -34,6 +36,8 @@ Run: `scripts/run_eval.py`, then `scripts/honest_eval.py` on that run.
 
 The useful output is the per-factor evidence, not the label. Each factor shows the quotes and measurements behind
 it, and several factors line up with the labels on their own (table below).
+
+![How well each factor alone ranks the classes](img/factor_signal.png)
 
 **Each factor alone** (Spearman with the label, on the classes where it could be assessed):
 

@@ -10,6 +10,7 @@ import re
 import shutil
 import tempfile
 import time
+import uuid
 from pathlib import Path
 
 from . import av, ingest, media, privacy, roles, scoring
@@ -100,6 +101,9 @@ def english_share(cues: list[Cue]) -> float | None:
 
 
 def _result(ctx: ClassContext, info: dict, cfg: dict, t0: float, source: dict) -> dict:
+    from . import llm
+
+    llm.TRACE.set(uuid.uuid4().hex)   # groups this class's LLM calls into one trace (only if tracing is on)
     results = run_factors(ctx, cfg)
     ctx.say("Combining the factor scores into the class score and label")
     overall = scoring.combine(results, cfg)

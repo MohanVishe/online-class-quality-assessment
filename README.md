@@ -1,24 +1,35 @@
 # Online class quality assessment
 
-Rates a recorded online class for children **Poor, Average, Good or Excellent**. Every rating comes with
-timestamped, name-masked quotes from the class. It runs on your own machine: the transcript is parsed and masked
-locally, and the LLM factors use a local model through Ollama. A cloud model (Groq) is used only if you switch it
-on, and then it receives masked text that has passed an outbound name check.
+**What it does.** You give it a recorded online class for children. It tells you whether the teaching was Poor,
+Average, Good or Excellent, and, more usefully, *why*: every point it makes comes with the minute it happened and a
+quote from the class, with every name hidden.
 
-It was built for live online chess classes recorded on Zoom. Input:
+**Where it runs.** On your own computer. The recording, the transcript and the names never leave it. The AI model
+that reads the transcript (Gemma 4 E4B) runs locally too. A cloud model is only used if you switch it on, and then
+it only sees text with the names already hidden.
+
+**What it is good for, honestly.** On ten classes that people had already rated, its score put the classes in
+roughly the right order, but it often picked the wrong one of the four labels. Use the label as a first hint and
+the evidence as the result ([Results](#results)).
+
+It was built for live online chess classes recorded on Zoom. You can give it:
 - the recording (`.mp4`) alone, or
 - Zoom's automatic transcript (`.vtt`), with or without the recording.
 
-With a transcript, Zoom's speaker names tell who is who. With only a recording:
-- speech is transcribed locally with faster-whisper (`large-v3-turbo` on an NVIDIA GPU, `small` on CPU)
-- voices are told apart by their sound, with CAM++ speaker embeddings via sherpa-onnx
-- the result then goes through exactly the same steps as a Zoom transcript.
+| Read next | For |
+|---|---|
+| [How it works](#how-it-works-step-by-step) | Each step from upload to report |
+| [docs/PRIVACY.md](docs/PRIVACY.md) | What happens to the transcript, audio and video, and how names are hidden |
+| [docs/MODELS.md](docs/MODELS.md) | Every model used, why it was picked, and the alternatives |
+| [docs/EVALUATION.md](docs/EVALUATION.md) | How well it works, with every number traceable to a run |
+| [REVIEW.md](REVIEW.md) | A review of the method and the code, and what was fixed |
 
 ## Install and run (one command)
 
 **You need:**
 - Docker with Compose v2.24 or newer, running. On Windows: Docker Desktop with WSL 2.
-- About 15 GB of free disk: the app image, the local LLM (6.6 GB) and the speech models.
+- About 20 GB of free disk: the app image (10.5 GB, mostly the GPU libraries for speech to text), the local LLM
+  (6.6 GB) and the speech-to-text model (about 1.6 GB, downloaded on first use).
 - Optional: an NVIDIA GPU with the NVIDIA Container Toolkit, or Docker Desktop's GPU support on Windows. Without one,
   everything runs on the CPU, more slowly.
 
@@ -38,7 +49,7 @@ pulls the model and waits until the app answers. Then open **http://127.0.0.1:78
 | `./install.sh --no-llm` | Skip the local LLM; the four LLM factors then say "not assessed" |
 | `./install.sh --model <name>` | Another Ollama model (default `gemma4:e4b`) |
 | `OCQA_PORT=8080 ./install.sh` | Another port (default 7870) |
-| `OCQA_SAMPLES=/path/to/reports ./install.sh` | Show saved assessments (`*.json`) in a **Past assessments** tab |
+| `OCQA_SAMPLES=/path/to/reports ./install.sh` | Show saved assessments (`*.json`, plus `COMPARISON.md` from `scripts/compare_report.py` if present) in a **Past assessments** tab |
 
 **Stop:** `docker compose -p ocqa down`. **Start again:** `./install.sh` (fast once built). **Logs:**
 `docker compose -p ocqa logs -f app`. **Remove everything:** `docker compose -p ocqa down --rmi local` and
@@ -46,7 +57,7 @@ pulls the model and waits until the app answers. Then open **http://127.0.0.1:78
 
 **Sharing it:** the app listens on 127.0.0.1 only. To give someone a link, set `OCQA_API_TOKEN` (protects the JSON
 API) and put a tunnel in front, for example `docker run -d --network ocqa-net cloudflare/cloudflared tunnel --url
-http://ocqa-app:7860`. Anyone with the link can use the upload page.
+http://ocqa-app:7860`. Also set `OCQA_UI_USER` and `OCQA_UI_PASSWORD`, or anyone with the link can upload.
 
 **If something fails:**
 - "Docker is installed but not running": start Docker Desktop and run `./install.sh` again.
@@ -54,31 +65,45 @@ http://ocqa-app:7860`. Anyone with the link can use the upload page.
 - The LLM factors say "not assessed": check `docker exec ollama ollama list` (or `docker compose -p ocqa logs
   ollama`) and that the model finished downloading.
 
-## How it works
+## How it works, step by step
 
-```
-Zoom .vtt ─► parse captions ─► who is who ─► mask names ─► leak scan ─► factors ─► score ─► report
-                               teacher,       Teacher_01,    0 real names    each 0–4     weighted,
-                               children,      Student_NN,    allowed in      with quoted  0–100, label
-                               video account  Name_NN        the output      evidence
+```mermaid
+flowchart TD
+    A[1. Upload<br/>.vtt and/or .mp4] --> B{Is there a<br/>Zoom transcript?}
+    B -- yes --> C[2. Read the captions<br/>and speaker names]
+    B -- no --> D[2. Speech to text: faster-whisper<br/>Voices told apart: CAM++]
+    C --> E[3. Who is who<br/>teacher, children, video account]
+    D --> E
+    E --> F[4. Hide every name<br/>Teacher_01, Student_03, Name_07]
+    F --> G{5. Leak scan:<br/>any real name left?}
+    G -- yes --> X[Stop. No report.]
+    G -- no --> H[6. 17 factors<br/>rules, video, voice, local LLM]
+    H --> I[7. Score 0-100 and label]
+    I --> J[8. Second reviewer<br/>LLM comments, score unchanged]
+    J --> K[9. Report with quotes and times]
 ```
 
-- **Who is who.** The teacher is the speaker who talks most and makes the teacher's moves: questions, "very good",
-  "homework". An account that plays lesson videos speaks in long captions with few questions. It is set aside as
-  `Media_01`, so it is neither the teacher nor a child.
-- **Masking.**
-  - Every speaker gets a pseudonym, and every mention of their name becomes the same pseudonym. So "the teacher
-    called on Student_03" stays visible as evidence.
-  - Spelling variants are matched fuzzily.
-  - spaCy's small English model (local, CPU) finds person names that are not Zoom names, such as nicknames.
-  - Other names become `Name_01`, `Name_02`, ... When the same child keeps answering to `Name_04`, that name is linked
-    to that child. Children are often called by a nickname, not their Zoom name.
-  - Chess words and notation (Knight, Queen, Nf3, e4) are never masked.
-  - A leak scan searches the output for every real name it saw. One hit, and no report is produced.
-- **Factors.** These are the evaluation criteria, listed in `factors.yaml`. You can switch each one on or off, change
-  its weight, or change its parameters there.
-  - A factor without enough evidence is marked "not assessed". It is never counted as a failure.
-  - Factors are added one at a time. See [docs/APPROACH.md](docs/APPROACH.md).
+1. **Upload.** A Zoom transcript (`.vtt`), the recording (`.mp4`), or both.
+2. **Get the words.** With a transcript, the captions and Zoom's speaker names are used. Without one, the speech is
+   turned into text on your machine (faster-whisper) and voices are grouped by how they sound (CAM++).
+3. **Who is who.** The teacher is the person who talks most and does what teachers do: asks questions, praises,
+   sets homework. An account that only plays lesson videos (long captions, almost no questions) is set aside, so it
+   is neither the teacher nor a child.
+4. **Hide names.** Every name becomes a stand-in such as `Teacher_01` or `Student_03`, the same one every time, so
+   "the teacher called on Student_03" still reads as evidence. Chess words (Knight, Nf3) are never hidden.
+5. **Leak scan.** The output is searched for every real name the app saw. If even one is found, there is no report.
+6. **Factors.** Each factor checks one behaviour and keeps its evidence:
+   - *rules* on the transcript count things you can point to (a greeting, homework, a recap);
+   - *video* checks look at one frame about every 20 seconds (face visible, camera on, backdrop, light);
+   - *voice* checks measure the teacher's pace and how much the pitch varies;
+   - the *local LLM* answers four narrow questions rules cannot, like "how does the teacher respond to a wrong
+     answer?". It must quote the transcript, and a rating whose quote cannot be found there is thrown away.
+   A factor with too little evidence says "not assessed" instead of guessing, and does not count.
+7. **Score and label.** A weighted average of the factors, 0 to 100, then a label. Four basic standards (backdrop,
+   camera and face, technical readiness, the opening) cap the label at Average if one fails.
+8. **Second reviewer.** The LLM reads all the results and says which evidence looks thin and what the teacher could
+   improve. It never changes the score.
+9. **Report.** HTML, Markdown and JSON, with a timeline of the evidence. All uploads are deleted when the run ends.
 
 ## Factors
 
@@ -123,6 +148,8 @@ Ten labelled classes (2 Excellent, 2 Good, 2 Average, 4 Poor), local model Gemma
 reproduce them: [docs/EVALUATION.md](docs/EVALUATION.md). A review of the method and the code:
 [REVIEW.md](REVIEW.md).
 
+![Exact labels in-sample and held out](docs/img/validation.png)
+
 - **The score ranks the classes the right way.** Spearman 0.67 with the labels (permutation p = 0.02). With ten
   classes the 95% interval is wide: 0.05 to 0.95.
 - **It does not predict the exact label reliably.** Held out, exact labels land between 3 and 6 of 10 depending on
@@ -131,6 +158,8 @@ reproduce them: [docs/EVALUATION.md](docs/EVALUATION.md). A review of the method
   for all ten classes.
 - **Single factors agree with the labels best:** the LLM's opening rating (0.76), the rule-based introduction
   (0.74), the LLM's closing rating (0.59) and the backdrop (0.57).
+
+![How well each factor alone ranks the classes](docs/img/factor_signal.png)
 
 The weights and the basic-standards rule were chosen while looking at these ten classes. Read the label as a first
 indication and the evidence as the result.
@@ -203,6 +232,20 @@ uses a smaller model on the CPU. The models are downloaded once, on first use:
 - Whisper, about 1.6 GB
 - CAM++, about 30 MB.
 
+## Tracing (optional, Langfuse)
+
+To see every LLM call (the exact prompt, the answer, the time it took), run [Langfuse](https://langfuse.com) on your
+own machine and set three variables before starting the app:
+
+```bash
+LANGFUSE_HOST=http://localhost:3000      # your own Langfuse
+LANGFUSE_PUBLIC_KEY=pk-...               # from that Langfuse project's settings
+LANGFUSE_SECRET_KEY=sk-...
+```
+
+Each assessment becomes one trace, with one entry per LLM call. Traces hold masked text only. They are sent over
+OpenTelemetry, the format Langfuse 4 accepts. Leave the variables empty and nothing is sent.
+
 ## Add a factor
 
 1. Write `cqa2/factors/<name>.py`: a class decorated with `@register("<name>")` whose `run(ctx)` returns a
@@ -226,7 +269,7 @@ uses a smaller model on the CPU. The models are downloaded once, on first use:
 | `scripts/` | Command-line assessment, evaluation (`run_eval.py`), factor ranking (`rank_factors.py`), local model benchmark (`bench_llm.py`) |
 | `install.sh` | One-command install: Docker checks, GPU or CPU, build, local LLM, health check |
 | `Dockerfile`, `docker-compose.yml`, `docker-compose.cpu.yml` | Production image, local deployment, CPU-only override |
-| `docs/` | Approach, evaluation results, privacy |
+| `docs/` | Approach, evaluation results, models, privacy; charts in `docs/img/` (`scripts/make_charts.py`) |
 
 ## Data
 
