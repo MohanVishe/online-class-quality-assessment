@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg curl \
     && useradd -m -u 1000 app
 WORKDIR /app
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PROJECT_ENVIRONMENT=/opt/venv PATH=/opt/venv/bin:$PATH \
-    HF_HOME=/models/hf SPEAKER_MODEL=/models/campplus_en.onnx PYTHONUNBUFFERED=1
+    HF_HOME=/models/hf SPEAKER_MODEL=/models/campplus_en.onnx PYTHONUNBUFFERED=1 UV_HTTP_TIMEOUT=600
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project   # downloads stay in the build cache, not the image
 COPY cqa2 ./cqa2

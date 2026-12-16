@@ -28,7 +28,7 @@ It was built for live online chess classes recorded on Zoom. You can give it:
 
 **You need:**
 - Docker with Compose v2.24 or newer, running. On Windows: Docker Desktop with WSL 2.
-- About 20 GB of free disk: the app image (10.5 GB, mostly the GPU libraries for speech to text), the local LLM
+- About 15 GB of free disk: the app image (5.8 GB, mostly the GPU libraries for speech to text), the local LLM
   (6.6 GB) and the speech-to-text model (about 1.6 GB, downloaded on first use).
 - Optional: an NVIDIA GPU with the NVIDIA Container Toolkit, or Docker Desktop's GPU support on Windows. Without one,
   everything runs on the CPU, more slowly.

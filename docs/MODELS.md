@@ -71,7 +71,7 @@ have to be cut into chunks that each mix several speakers. Whisper gives timed s
 - With Gemma loaded, the GPU showed about 5.7 GB in use (measured during `scripts/eval_recording.py`).
 - Video and voice measures run on the CPU, one frame about every 20 seconds.
 - Disk: the LLM is 6.6 GB and the Whisper model about 1.6 GB, downloaded once. The app image was 10.5 GB because the
-  installer's download cache was left inside it; the Dockerfile now keeps that cache outside the image.
+  installer's download cache was left inside it; the Dockerfile now keeps that cache outside the image, and the rebuilt image is 5.8 GB.
 - No GPU: `./install.sh --cpu` uses Whisper `small` on the CPU. Too little memory for the LLM: `--no-llm`, and the
   four LLM factors say "not assessed".
 
